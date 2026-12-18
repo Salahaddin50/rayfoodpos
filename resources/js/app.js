@@ -27,6 +27,9 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => {
     window.__deferredPwaPrompt = null;
+    // Remember the install on this origin so promo (campaign/cashback) gates can
+    // detect an installed app even while the user is still in a browser tab.
+    try { localStorage.setItem('pwa-app-installed', '1'); } catch (e) { /* ignore */ }
 });
 
 /* Start tooltip alert code */

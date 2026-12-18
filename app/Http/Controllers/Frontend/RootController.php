@@ -93,6 +93,12 @@ class RootController extends Controller
             'description' => 'Restaurant POS System',
             'start_url' => '/',
             'display' => 'standalone',
+            // Lets Chrome answer navigator.getInstalledRelatedApps() for THIS PWA,
+            // so the site can detect an already-installed app even in a browser tab.
+            'prefer_related_applications' => false,
+            'related_applications' => [
+                ['platform' => 'webapp', 'url' => url('/manifest.json')]
+            ],
             'background_color' => '#ffffff',
             'theme_color' => '#696cff',
             'orientation' => 'portrait-primary',

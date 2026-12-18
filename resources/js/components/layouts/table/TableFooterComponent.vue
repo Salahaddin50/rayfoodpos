@@ -47,7 +47,7 @@
                         <a href="#" @click.prevent="openCashbackModal" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
                             {{ $t('button.join_cashback') }}
                         </a>
-                        <a v-if="!isStandalone" href="#" @click.prevent="installApp" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
+                        <a v-if="!isPwaInstalled" href="#" @click.prevent="installApp" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
                             {{ $t('button.install_app') }}
                         </a>
                     </div>
@@ -610,6 +610,7 @@ export default {
             showInstallButton: false,
             installRequiredForPromo: false,
             pendingPromoAction: null,
+            pwaInstalledFlag: false,
             trackForm: {
                 prefix: '+994',
                 number: ''
@@ -666,10 +667,21 @@ export default {
             return this.setting.site_facebook_link || this.setting.site_instagram_link || this.setting.site_tiktok_link;
         },
         isStandalone: function () {
-            // Check if app is already installed (running in standalone mode)
-            return window.matchMedia('(display-mode: standalone)').matches || 
-                   window.navigator.standalone === true ||
-                   document.referrer.includes('android-app://');
+            // Running inside the installed PWA window (any app display mode)?
+            return ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay']
+                       .some((mode) => window.matchMedia(`(display-mode: ${mode})`).matches)
+                   || window.navigator.standalone === true
+                   || document.referrer.includes('android-app://');
+        },
+        isPwaInstalled: function () {
+            // Installed PWA, even if this page is still a normal browser tab:
+            // - the appinstalled event remembered the install (set in mounted/app.js), or
+            // - getInstalledRelatedApps() confirmed it (checked on banner click).
+            return this.isStandalone
+                || this.pwaInstalledFlag
+                || (function () {
+                    try { return localStorage.getItem('pwa-app-installed') === '1'; } catch (e) { return false; }
+                })();
         },
         onlineBranchId: function () {
             return this.$store.getters['tableCart/onlineBranchId'];
@@ -744,30 +756,59 @@ export default {
          * Promo banners (cashback/campaigns) only work inside the installed PWA.
          * If the browser tab is not standalone, force the same install flow as the footer link.
          */
-        requirePwaThen: function (action) {
-            if (this.isStandalone) {
-                if (action === 'campaign') {
-                    this.openCampaignModal();
-                } else if (action === 'cashback') {
-                    this.openCashbackModal();
-                }
+        openPromoAction: function (action) {
+            if (action === 'campaign') {
+                this.openCampaignModal();
+            } else if (action === 'cashback') {
+                this.openCashbackModal();
+            }
+        },
+        markPwaInstalled: function () {
+            this.pwaInstalledFlag = true;
+            try { localStorage.setItem('pwa-app-installed', '1'); } catch (e) { /* ignore */ }
+        },
+        detectInstalledPwa: async function () {
+            if (this.isPwaInstalled) {
+                return true;
+            }
+            // Chrome/Edge: ask the browser whether THIS PWA is already installed.
+            // (Needs the manifest related_applications entry; unsupported on iOS.)
+            if (typeof navigator.getInstalledRelatedApps === 'function') {
+                try {
+                    const apps = await navigator.getInstalledRelatedApps();
+                    if (apps && apps.length > 0) {
+                        this.markPwaInstalled();
+                        return true;
+                    }
+                } catch (e) { /* ignore, fall through to install flow */ }
+            }
+            return false;
+        },
+        requirePwaThen: async function (action) {
+            // Already running in, or confirmed to have, the installed app -> open directly.
+            // NOTE: being installed is enough; do NOT require the current tab to be
+            // standalone, because an installed app never re-fires beforeinstallprompt
+            // in a browser tab, which previously blocked the join modal forever.
+            if (await this.detectInstalledPwa()) {
+                this.openPromoAction(action);
                 return;
             }
 
             this.pendingPromoAction = action;
             this.installApp(true);
         },
-        runPendingPromoAction: function () {
+        runPendingPromoAction: function (force = false) {
             const action = this.pendingPromoAction;
             this.pendingPromoAction = null;
-            if (!action || !this.isStandalone) {
+            if (!action) {
                 return;
             }
-            if (action === 'campaign') {
-                this.openCampaignModal();
-            } else if (action === 'cashback') {
-                this.openCashbackModal();
+            // After a real install (appinstalled event / accepted prompt) open immediately,
+            // even though this browser tab itself is not in standalone display mode.
+            if (!force && !this.isPwaInstalled) {
+                return;
             }
+            this.openPromoAction(action);
         },
         getPageRoute: function (pageSlug) {
             if (this.isOnlineOrder) {
@@ -886,8 +927,10 @@ export default {
                 promptEvent.userChoice.then((choiceResult) => {
                     if (choiceResult.outcome === 'accepted') {
                         console.log('User accepted the install prompt');
-                        // App usually opens as PWA after install; keep pending action if already standalone.
-                        this.$nextTick(() => this.runPendingPromoAction());
+                        // Install is finishing: mark it now; the appinstalled event fires
+                        // right after and opens the pending promo modal (see mounted()).
+                        this.markPwaInstalled();
+                        this.$nextTick(() => this.runPendingPromoAction(true));
                     } else {
                         console.log('User dismissed the install prompt');
                         this.pendingPromoAction = null;
@@ -1387,6 +1430,10 @@ export default {
 
         // Sync from global prompt if it was captured before this component mounted.
         this.deferredPrompt = window.__deferredPwaPrompt || null;
+        try { this.pwaInstalledFlag = localStorage.getItem('pwa-app-installed') === '1'; } catch (e) { /* ignore */ }
+        if (this.isStandalone) {
+            this.markPwaInstalled();
+        }
 
         // Header promo banners: require installed PWA first, then open join modals
         this._onOpenCampaignModal = () => this.requirePwaThen('campaign');
@@ -1395,7 +1442,10 @@ export default {
             this.deferredPrompt = null;
             window.__deferredPwaPrompt = null;
             this.showInstallButton = false;
-            this.$nextTick(() => this.runPendingPromoAction());
+            // This fires in the browser tab that installed the app (not standalone),
+            // so force the pending Join Campaign / Join Cashback modal open.
+            this.markPwaInstalled();
+            this.$nextTick(() => this.runPendingPromoAction(true));
         };
         window.addEventListener('open-campaign-modal', this._onOpenCampaignModal);
         window.addEventListener('open-cashback-modal', this._onOpenCashbackModal);
