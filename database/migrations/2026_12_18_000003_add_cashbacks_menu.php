@@ -21,7 +21,7 @@ return new class extends Migration
             'name'       => 'Cashbacks',
             'language'   => 'cashbacks',
             'url'        => 'cashbacks',
-            'icon'       => 'lab lab-wallet',
+            'icon'       => 'lab lab-cash',
             'priority'   => 101,
             'status'     => 1,
             'parent'     => $promoMenu->id,

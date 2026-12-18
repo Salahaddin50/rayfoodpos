@@ -24,7 +24,7 @@ return new class extends Migration
                 'name'       => 'Cashbacks',
                 'language'   => 'cashbacks',
                 'url'        => 'cashbacks',
-                'icon'       => 'lab lab-offers',
+                'icon'       => 'lab lab-cash',
                 'priority'   => 101,
                 'status'     => 1,
                 'parent'     => $parentId,
@@ -39,7 +39,7 @@ return new class extends Migration
                     'url'        => 'cashbacks',
                     'status'     => 1,
                     'priority'   => 101,
-                    'icon'       => 'lab lab-offers',
+                    'icon'       => 'lab lab-cash',
                     'updated_at' => now(),
                 ]);
         }

@@ -81,7 +81,7 @@ export default {
                 drivers: "lab lab-delivery-boys",
                 online_users: "lab lab-customers",
                 campaigns: "lab lab-offers",
-                cashbacks: "lab lab-offers",
+                cashbacks: "lab lab-cash",
             };
 
             const sortByPriority = (a, b) => {
@@ -146,9 +146,11 @@ export default {
 
             const normalizeMenu = (m) => {
                 const language = normalizeLanguage(m);
-                const icon = isValidIcon(m?.icon)
-                    ? m.icon
-                    : (fallbackIcons[language] ?? m?.icon);
+                // Force known-good icons for menus that previously shipped invalid icon classes.
+                const forcedIcon = fallbackIcons[language];
+                const icon = (language === 'cashbacks' && forcedIcon)
+                    ? forcedIcon
+                    : (isValidIcon(m?.icon) ? m.icon : (forcedIcon ?? m?.icon));
 
                 let children = m?.children;
                 if (Array.isArray(children)) {
