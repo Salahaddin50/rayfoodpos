@@ -3,12 +3,12 @@
 
     <header class="shadow-xs bg-white ff-header" ref="ffHeader">
         <div class="container flex flex-col lg:flex-row lg:flex-wrap items-center justify-between">
-            <div class="w-full flex flex-col items-start gap-1 lg:w-fit">
+            <div class="w-full flex flex-col items-start gap-0 lg:w-fit">
                 <!-- Logo + actions share one row so buttons center on the logo only -->
                 <div class="w-full flex items-center justify-between gap-3 xl:gap-8 lg:justify-start">
                     <router-link :to="homeRoute"
-                        class="flex-shrink-0 min-w-0">
-                        <img class="w-28 sm:w-40" :src="setting.theme_logo" alt="logo">
+                        class="flex-shrink-0 min-w-0 leading-none">
+                        <img class="w-28 sm:w-40 block" :src="setting.theme_logo" alt="logo">
                     </router-link>
 
                     <!-- This code for mobile device -->
@@ -46,7 +46,7 @@
                     v-if="isOnlineOrder"
                     type="button"
                     @click.prevent="openBranchModal"
-                    class="online-branch-trigger flex items-center gap-1.5 max-w-[220px] sm:max-w-[280px] rounded-full pl-2 pr-2.5 py-1 text-left transition bg-[#F7F7FC] hover:bg-[#EFF0F6]"
+                    class="online-branch-trigger -mt-1.5 flex items-center gap-1.5 max-w-[220px] sm:max-w-[280px] rounded-full pl-2 pr-2.5 py-0.5 text-left transition bg-[#F7F7FC] hover:bg-[#EFF0F6]"
                 >
                     <i class="fa-solid fa-location-dot text-[11px] text-primary flex-shrink-0"></i>
                     <span class="text-[11px] sm:text-xs font-medium text-heading truncate">
