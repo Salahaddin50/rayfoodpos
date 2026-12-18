@@ -28,7 +28,8 @@ class NotificationController extends AdminController
     {
         return [
             new Middleware('permission:settings', only: ['update', 'testPush']),
-            new Middleware('permission:settings|dashboard', only: ['customerTokenStats', 'broadcastCustomers']),
+            // Available on dashboard for any logged-in admin staff.
+            new Middleware('auth:sanctum', only: ['customerTokenStats', 'broadcastCustomers']),
         ];
     }
 

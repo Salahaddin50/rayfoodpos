@@ -1,5 +1,5 @@
 <template>
-    <div v-if="canBroadcast" class="db-card mb-8">
+    <div class="db-card mb-8">
         <div class="db-card-header border-none">
             <h3 class="db-card-title flex items-center gap-2">
                 <i class="lab lab-notification lab-font-size-20"></i>
@@ -54,7 +54,6 @@
 
 <script>
 import alertService from "../../../services/alertService";
-import appService from "../../../services/appService";
 
 export default {
     name: "CustomerPushBroadcastComponent",
@@ -69,15 +68,8 @@ export default {
             },
         };
     },
-    computed: {
-        canBroadcast() {
-            return appService.permissionChecker("settings") || appService.permissionChecker("dashboard");
-        },
-    },
     mounted() {
-        if (this.canBroadcast) {
-            this.loadCustomerTokenStats();
-        }
+        this.loadCustomerTokenStats();
     },
     methods: {
         loadCustomerTokenStats() {
