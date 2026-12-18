@@ -11,9 +11,6 @@
         <h4 class="font-medium text-[22px] leading-[34px] capitalize">{{ authInfo.name }}</h4>
     </div>
 
-    <!-- Customer PWA push broadcast -->
-    <CustomerPushBroadcastComponent />
-    
     <!-- Dashboard content loads progressively with individual loading states -->
     <!--========OVERVIEW START=============-->
     <OverviewComponent />
@@ -43,7 +40,6 @@ import FeaturedItemsComponent from "./FeaturedItemsComponent";
 import MostPopularItemsComponent from "./MostPopularItemsComponent";
 import SalesSummaryComponent from "./SalesSummaryComponent";
 import CustomerStatsComponent from "./CustomerStatsComponent";
-import CustomerPushBroadcastComponent from "./CustomerPushBroadcastComponent";
 import ENV from "../../../config/env";
 
 export default {
@@ -54,7 +50,6 @@ export default {
         MostPopularItemsComponent,
         SalesSummaryComponent,
         CustomerStatsComponent,
-        CustomerPushBroadcastComponent,
     },
     data() {
         return {

@@ -31,6 +31,7 @@ import onlineUserRoutes from "./modules/onlineUserRoutes";
 import driverRoutes from "./modules/driverRoutes";
 import campaignRoutes from "./modules/campaignRoutes";
 import cashbackRoutes from "./modules/cashbackRoutes";
+import pushNotificationRoutes from "./modules/pushNotificationRoutes";
 
 
 const baseRoutes = [
@@ -92,7 +93,8 @@ export const routes = baseRoutes.concat(
     onlineUserRoutes,
     driverRoutes,
     campaignRoutes,
-    cashbackRoutes
+    cashbackRoutes,
+    pushNotificationRoutes
 );
 
 const permission = store.getters.authPermission;
