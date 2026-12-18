@@ -42,6 +42,14 @@
                                 <UploadFileComponent :dataModal="'onlineUserUpload'" @click="uploadModal('#onlineUserUpload')" />
                             </div>
                         </div>
+                        <button
+                            v-if="permissionChecker('online_users_delete') && selectedIds.length > 0"
+                            class="db-btn py-2 text-white bg-red-600"
+                            @click.prevent="destroySelected"
+                        >
+                            <i class="lab lab-trash lab-font-size-16"></i>
+                            <span>{{ $t("button.delete") }} ({{ selectedIds.length }})</span>
+                        </button>
                         <button class="db-btn py-2 text-white bg-primary" @click.prevent="list()">
                             <i class="lab lab-refresh-line lab-font-size-16"></i>
                             <span>{{ $t("button.refresh") }}</span>
@@ -58,6 +66,15 @@
                 <table class="db-table stripe">
                     <thead class="db-table-head">
                         <tr class="db-table-head-tr">
+                            <th class="db-table-head-th w-10 hidden-print" v-if="permissionChecker('online_users_delete')">
+                                <input
+                                    type="checkbox"
+                                    class="w-4 h-4 cursor-pointer accent-primary"
+                                    :checked="allFilteredSelected"
+                                    :ref="setSelectAllIndeterminate"
+                                    @change="toggleSelectAll"
+                                />
+                            </th>
                             <th class="db-table-head-th">{{ $t("label.whatsapp_number") }}</th>
                             <th class="db-table-head-th">{{ $t("label.location") }}</th>
                             <th class="db-table-head-th">{{ $t("menu.campaigns") }}</th>
@@ -72,6 +89,15 @@
                     </thead>
                     <tbody class="db-table-body" v-if="filteredRows.length > 0">
                         <tr class="db-table-body-tr" v-for="row in filteredRows" :key="row.id">
+                            <td class="db-table-body-td hidden-print" v-if="permissionChecker('online_users_delete')">
+                                <input
+                                    type="checkbox"
+                                    class="w-4 h-4 cursor-pointer accent-primary"
+                                    :value="row.id"
+                                    :checked="isSelected(row.id)"
+                                    @change="toggleSelect(row.id)"
+                                />
+                            </td>
                             <td class="db-table-body-td">
                                 <span dir="ltr">{{ row.whatsapp }}</span>
                             </td>
@@ -143,7 +169,7 @@
                     </tbody>
                     <tbody class="db-table-body" v-else>
                         <tr class="db-table-body-tr">
-                            <td class="db-table-body-td text-center" colspan="7">
+                            <td class="db-table-body-td text-center" :colspan="emptyColspan">
                                 <div class="p-4">
                                     {{ $t("message.no_data_available") }}
                                 </div>
@@ -645,6 +671,7 @@ export default {
             adjustCashbackBalance: null,
             cashbackActivities: [],
             campaignActivities: [],
+            selectedIds: [],
         };
     },
     computed: {
@@ -677,6 +704,21 @@ export default {
             }
             
             return rows;
+        },
+        filteredIds() {
+            return this.filteredRows.map((row) => row.id).filter((id) => id != null);
+        },
+        allFilteredSelected() {
+            return this.filteredIds.length > 0 && this.filteredIds.every((id) => this.selectedIds.includes(id));
+        },
+        someFilteredSelected() {
+            return this.filteredIds.some((id) => this.selectedIds.includes(id));
+        },
+        emptyColspan() {
+            let cols = 7;
+            if (this.permissionChecker("online_users_delete")) cols += 1;
+            if (this.permissionChecker("online_users_edit") || this.permissionChecker("online_users_delete")) cols += 1;
+            return cols;
         },
         campaignsWithNone() {
             // Add "No Campaign" option at the beginning
@@ -726,11 +768,49 @@ export default {
             this.$store.dispatch("onlineUser/lists", { paginate: 0, order_column: "last_order_at", order_type: "desc" })
                 .then(() => {
                     this.rows = this.onlineUsers || [];
+                    this.selectedIds = [];
                     this.loading.isActive = false;
                 })
                 .catch(() => {
                     this.loading.isActive = false;
                 });
+        },
+        isSelected(id) {
+            return this.selectedIds.includes(id);
+        },
+        setSelectAllIndeterminate(el) {
+            if (el) {
+                el.indeterminate = this.someFilteredSelected && !this.allFilteredSelected;
+            }
+        },
+        toggleSelect(id) {
+            if (this.isSelected(id)) {
+                this.selectedIds = this.selectedIds.filter((selectedId) => selectedId !== id);
+            } else {
+                this.selectedIds = [...this.selectedIds, id];
+            }
+        },
+        toggleSelectAll(event) {
+            if (event?.target?.checked) {
+                const merged = new Set([...this.selectedIds, ...this.filteredIds]);
+                this.selectedIds = Array.from(merged);
+            } else {
+                this.selectedIds = this.selectedIds.filter((id) => !this.filteredIds.includes(id));
+            }
+        },
+        destroySelected() {
+            if (!this.selectedIds.length) return;
+            appService.destroyConfirmation().then(() => {
+                this.loading.isActive = true;
+                this.$store.dispatch("onlineUser/destroyBulk", this.selectedIds).then(() => {
+                    this.loading.isActive = false;
+                    alertService.successFlip(null, this.$t("menu.online_users"));
+                    this.list();
+                }).catch((err) => {
+                    this.loading.isActive = false;
+                    alertService.error(err?.response?.data?.message || "Failed to delete");
+                });
+            }).catch(() => {});
         },
         uploadModal(id) {
             appService.modalShow(id);
@@ -814,12 +894,13 @@ export default {
                 this.loading.isActive = true;
                 this.$store.dispatch("onlineUser/destroy", id).then(() => {
                     this.loading.isActive = false;
+                    this.selectedIds = this.selectedIds.filter((selectedId) => selectedId !== id);
                     this.list();
                 }).catch((err) => {
                     this.loading.isActive = false;
                     alertService.error(err?.response?.data?.message || "Failed to delete");
                 });
-            });
+            }).catch(() => {});
         },
         filterRows() {
             // Filtering is handled by computed property filteredRows

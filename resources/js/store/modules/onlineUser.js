@@ -78,6 +78,14 @@ export const onlineUser = {
                     .catch((err) => reject(err));
             });
         },
+        destroyBulk: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios
+                    .post("admin/online-users/bulk-delete", { ids: payload })
+                    .then((res) => resolve(res))
+                    .catch((err) => reject(err));
+            });
+        },
         updateCampaignProgress: function (context, payload) {
             return new Promise((resolve, reject) => {
                 axios

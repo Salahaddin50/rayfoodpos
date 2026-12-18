@@ -36,7 +36,7 @@ class OnlineUserController extends Controller implements HasMiddleware
             new Middleware('permission:online_users', only: ['index', 'export', 'downloadSample', 'import', 'cashbackActivities', 'campaignActivities']),
             new Middleware('permission:online_users_create', only: ['store']),
             new Middleware('permission:online_users_edit', only: ['update']),
-            new Middleware('permission:online_users_delete', only: ['destroy']),
+            new Middleware('permission:online_users_delete', only: ['destroy', 'destroyBulk']),
         ];
     }
 
@@ -248,6 +248,37 @@ class OnlineUserController extends Controller implements HasMiddleware
         try {
             $onlineUser->delete();
             return response(['status' => true]);
+        } catch (\Throwable $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function destroyBulk(Request $request)
+    {
+        try {
+            $request->validate([
+                'ids'   => 'required|array|min:1',
+                'ids.*' => 'integer',
+            ]);
+
+            $ids = collect($request->input('ids'))
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (empty($ids)) {
+                return response(['status' => false, 'message' => 'No users selected.'], 422);
+            }
+
+            // BranchScope keeps this limited to the current branch.
+            $deleted = OnlineUser::whereIn('id', $ids)->delete();
+
+            return response([
+                'status'  => true,
+                'deleted' => $deleted,
+            ]);
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

@@ -541,6 +541,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::get('/download-sample', [OnlineUserController::class, 'downloadSample']);
         Route::post('/import/file', [OnlineUserController::class, 'import']);
         Route::post('/', [OnlineUserController::class, 'store']);
+        Route::post('/bulk-delete', [OnlineUserController::class, 'destroyBulk']);
         Route::match(['post', 'put', 'patch'], '/{onlineUser}', [OnlineUserController::class, 'update']);
         Route::delete('/{onlineUser}', [OnlineUserController::class, 'destroy']);
         Route::post('/{onlineUser}/campaign-progress', [OnlineUserController::class, 'updateCampaignProgress']);
