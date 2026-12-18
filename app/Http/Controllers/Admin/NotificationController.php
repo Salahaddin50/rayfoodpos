@@ -27,8 +27,8 @@ class NotificationController extends AdminController
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:settings', only: ['update', 'testPush']),
-            new Middleware('permission:push_notifications|dashboard|settings', only: ['customerTokenStats', 'broadcastCustomers']),
+            new Middleware('permission:settings', only: ['update']),
+            new Middleware('permission:push_notifications|dashboard|settings', only: ['customerTokenStats', 'broadcastCustomers', 'testPush']),
         ];
     }
 
@@ -80,7 +80,7 @@ class NotificationController extends AdminController
         ];
 
         try {
-            $this->firebaseService->sendNotification($data, $tokens, 'test-notification');
+            $result = $this->firebaseService->sendNotification($data, $tokens, 'test-notification');
         } catch (\Throwable $e) {
             return new JsonResponse([
                 'status' => false,
@@ -88,9 +88,20 @@ class NotificationController extends AdminController
             ], 500);
         }
 
+        $success = (int) ($result['success'] ?? 0);
+        if ($success < 1) {
+            return new JsonResponse([
+                'status'  => false,
+                'message' => 'Test failed for this device. Re-enable notifications in this browser/PWA and try again.',
+                'success' => $success,
+                'failed'  => (int) ($result['failed'] ?? 0),
+            ], 422);
+        }
+
         return new JsonResponse([
-            'status' => true,
-            'message' => 'Test notification sent.',
+            'status'  => true,
+            'message' => "Test notification sent to {$success} device(s).",
+            'success' => $success,
         ]);
     }
 
@@ -101,14 +112,30 @@ class NotificationController extends AdminController
     {
         $count = CustomerDeviceToken::query()->count();
 
+        // Staff/admin browser tokens (users.web_token/device_token) are a
+        // separate bucket — they do NOT count as customer PWA devices.
+        $adminCount = 0;
+        try {
+            $adminCount = \App\Models\User::query()
+                ->where(function ($q) {
+                    $q->whereNotNull('web_token')->where('web_token', '!=', '')
+                      ->orWhereNotNull('device_token')->where('device_token', '!=', '');
+                })
+                ->count();
+        } catch (\Throwable $e) {
+            $adminCount = 0;
+        }
+
         return new JsonResponse([
-            'status' => true,
-            'count'  => $count,
+            'status'             => true,
+            'count'              => $count,
+            'customer_pwa_count' => $count,
+            'admin_device_count' => $adminCount,
         ]);
     }
 
     /**
-     * Broadcast a push notification to all installed customer app devices.
+     * Broadcast a push notification to all registered customer PWA devices.
      */
     public function broadcastCustomers(Request $request): JsonResponse
     {
@@ -128,7 +155,7 @@ class NotificationController extends AdminController
         if (empty($tokens)) {
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'No customer app devices registered yet. Customers must open the installed app and allow notifications.',
+                'message' => 'No customer PWA devices registered yet (0). This is the customer PWA (installed web app) — not a native app, and admin-panel tokens do not count. Open the customer PWA from the home screen, tap "Enable notifications", allow, then send again.',
             ], 422);
         }
 
@@ -154,7 +181,7 @@ class NotificationController extends AdminController
         if ($success < 1) {
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'Send failed for all devices (' . $failed . '). Check Firebase settings and ask customers to reopen the installed app and allow notifications.',
+                'message' => 'Send failed for all customer PWA devices (' . $failed . '). Check Firebase settings and ask customers to reopen the customer PWA and allow notifications.',
                 'count'   => count($tokens),
                 'success' => $success,
                 'failed'  => $failed,

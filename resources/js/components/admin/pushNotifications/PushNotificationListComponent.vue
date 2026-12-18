@@ -8,9 +8,15 @@
                     <i class="lab lab-notification lab-font-size-20"></i>
                     <span>{{ $t("menu.push_notifications") }}</span>
                 </h3>
-                <div class="text-xs text-gray-500">
-                    <b class="text-heading">{{ customerTokenCount }}</b>
-                    {{ $t("label.devices_registered") }}
+                <div class="text-xs text-gray-500 text-right">
+                    <div>
+                        <b class="text-heading">{{ customerTokenCount }}</b>
+                        {{ $t("label.customer_pwa_devices") }}
+                    </div>
+                    <div>
+                        <b class="text-heading">{{ adminDeviceCount }}</b>
+                        {{ $t("label.admin_devices") }}
+                    </div>
                 </div>
             </div>
             <div class="db-card-body pt-0">
@@ -42,6 +48,15 @@
                         </button>
                         <button
                             type="button"
+                            class="db-btn py-2 text-white bg-emerald-600"
+                            :disabled="sending"
+                            @click.prevent="sendTestToThisDevice"
+                        >
+                            <i class="lab lab-notification lab-font-size-16"></i>
+                            <span>{{ $t("button.send_test_to_this_device") }}</span>
+                        </button>
+                        <button
+                            type="button"
                             class="db-btn py-2 text-white bg-gray-600"
                             :disabled="sending"
                             @click.prevent="loadCustomerTokenStats"
@@ -70,6 +85,7 @@ export default {
             loading: { isActive: false },
             sending: false,
             customerTokenCount: 0,
+            adminDeviceCount: 0,
             broadcastForm: {
                 title: "",
                 description: "",
@@ -84,11 +100,29 @@ export default {
         loadCustomerTokenStats() {
             this.loading.isActive = true;
             this.$store.dispatch("notification/customerTokenStats").then((res) => {
-                this.customerTokenCount = Number(res?.data?.count || 0);
+                this.customerTokenCount = Number(res?.data?.customer_pwa_count ?? res?.data?.count ?? 0);
+                this.adminDeviceCount = Number(res?.data?.admin_device_count ?? 0);
                 this.loading.isActive = false;
             }).catch(() => {
                 this.customerTokenCount = 0;
+                this.adminDeviceCount = 0;
                 this.loading.isActive = false;
+            });
+        },
+        sendTestToThisDevice() {
+            // Sends to the logged-in admin/staff token saved by THIS browser/PWA
+            // (users.web_token) — proves push works on this device. It is NOT
+            // a customer PWA broadcast.
+            this.sending = true;
+            this.loading.isActive = true;
+            this.$store.dispatch("notification/testPush").then((res) => {
+                this.sending = false;
+                this.loading.isActive = false;
+                alertService.success(res?.data?.message || this.$t("message.notification_sent"));
+            }).catch((err) => {
+                this.sending = false;
+                this.loading.isActive = false;
+                alertService.error(err?.response?.data?.message || this.$t("message.notification_send_failed"));
             });
         },
         sendCustomerBroadcast() {

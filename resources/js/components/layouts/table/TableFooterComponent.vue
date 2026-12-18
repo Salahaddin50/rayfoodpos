@@ -51,7 +51,7 @@
                             {{ $t('button.install_app') }}
                         </a>
                         <a
-                            v-if="isOnlineOrder && isPwaInstalled && showEnableNotifications"
+                            v-if="isOnlineOrder && showEnableNotifications"
                             href="#"
                             @click.prevent="enableCustomerNotifications"
                             class="text-sm capitalize text-primary font-medium hover:text-primary-dark transition-colors"
@@ -72,7 +72,7 @@
 
     <!-- Sticky prompt: phones often miss the footer link -->
     <div
-        v-if="isOnlineOrder && isPwaInstalled && showEnableNotifications"
+        v-if="isOnlineOrder && showEnableNotifications"
         class="fixed bottom-0 inset-x-0 z-[90] px-3 pb-3 safe-area-bottom"
     >
         <button
@@ -907,7 +907,10 @@ export default {
             );
         },
         refreshEnableNotificationsVisibility: function () {
-            if (!this.isOnlineOrder || !this.isPwaInstalled) {
+            // Customer PWA (and mobile/browser on /online): do not hide behind
+            // installed-detection — that detection is unreliable and was
+            // preventing PWA devices from ever registering.
+            if (!this.isOnlineOrder) {
                 this.showEnableNotifications = false;
                 return;
             }
@@ -963,7 +966,7 @@ export default {
             return navigator.serviceWorker.ready;
         },
         registerCustomerPushIfReady: async function (forcePermission = false) {
-            if (!this.isOnlineOrder || !this.isPwaInstalled) return false;
+            if (!this.isOnlineOrder) return false;
             if (this.customerPushRegistering) return false;
             // iOS only allows web push inside the installed home-screen app.
             if (this.isIOSDevice() && !this.isStandalone && forcePermission) {
@@ -1808,11 +1811,10 @@ export default {
         try { this.pwaInstalledFlag = localStorage.getItem('pwa-app-installed') === '1'; } catch (e) { /* ignore */ }
         if (this.isStandalone) {
             this.markPwaInstalled();
-        } else if (this.isPwaInstalled) {
-            this.refreshEnableNotificationsVisibility();
-            this.$nextTick(() => this.registerCustomerPushIfReady(false));
         } else {
             this.refreshEnableNotificationsVisibility();
+            // Auto path only continues when permission is already granted.
+            this.$nextTick(() => this.registerCustomerPushIfReady(false));
         }
 
         // Header promo banners: mandatory install modal first, then join.
