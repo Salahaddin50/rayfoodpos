@@ -56,13 +56,13 @@
                 </button>
             </div>
 
-            <!-- Promo banners: cashback (left) + campaigns (right), half width each.
-                 Mockup proportion: 187 x 56 per banner, 13px gap between them. -->
+            <!-- Promo banners: cashback + campaigns, horizontally scrollable.
+                 Fixed height 56px: icon + 2 text lines with a small gap above/below. -->
             <div class="promo-banner-scroll w-full flex flex-nowrap gap-3 mt-3 lg:order-last lg:mt-2 overflow-x-auto pb-1 snap-x">
                 <button
                     type="button"
                     @click.prevent="openCashbackBanner"
-                    class="promo-banner promo-banner--cashback relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-[78vw] max-w-[340px] sm:w-[300px] lg:w-[340px] aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
+                    class="promo-banner promo-banner--cashback relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-auto h-[56px] rounded-[14px] pl-3 pr-3 py-0 text-left transition active:scale-[0.98]"
                 >
                     <span class="promo-banner__deco" aria-hidden="true"></span>
                     <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/20 flex-shrink-0">
@@ -80,7 +80,7 @@
                 <button
                     type="button"
                     @click.prevent="openCampaignBanner"
-                    class="promo-banner promo-banner--campaign relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-[78vw] max-w-[340px] sm:w-[300px] lg:w-[340px] aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
+                    class="promo-banner promo-banner--campaign relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-auto h-[56px] rounded-[14px] pl-3 pr-3 py-0 text-left transition active:scale-[0.98]"
                 >
                     <span class="promo-banner__deco" aria-hidden="true"></span>
                     <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/15 flex-shrink-0">
