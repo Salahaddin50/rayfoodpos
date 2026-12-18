@@ -146,7 +146,7 @@
                 <button
                     type="button"
                     class="w-full mt-6 rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors"
-                    @click.prevent="closeInstallModal"
+                    @click.prevent="continueFromInstallModal"
                 >
                     {{ $t('button.continue') }}
                 </button>
@@ -753,8 +753,27 @@ export default {
             this.installRequiredForPromo = false;
         },
         /**
-         * Promo banners (cashback/campaigns) only work inside the installed PWA.
-         * If the browser tab is not standalone, force the same install flow as the footer link.
+         * "Continue" on the install modal.
+         * On iOS we cannot detect a home-screen install from Safari, so after the
+         * user has seen the install steps (or already installed), Continue marks
+         * the app as installed and opens the pending Join Campaign / Cashback modal.
+         */
+        continueFromInstallModal: function () {
+            const wasPromoRequired = this.installRequiredForPromo;
+            const pending = this.pendingPromoAction;
+            this.closeInstallModal();
+            if (wasPromoRequired || pending) {
+                this.markPwaInstalled();
+                if (pending) {
+                    this.pendingPromoAction = pending;
+                    this.runPendingPromoAction(true);
+                }
+            }
+        },
+        /**
+         * Promo banners (cashback/campaigns) prefer the installed PWA.
+         * If the browser tab is not standalone / not yet marked installed, show
+         * the same install flow as the footer link; Continue unlocks join.
          */
         openPromoAction: function (action) {
             if (action === 'campaign') {
@@ -1435,17 +1454,14 @@ export default {
             this.markPwaInstalled();
         }
 
-        // Header promo banners: require installed PWA first, then open join modals
-        this._onOpenCampaignModal = () => this.requirePwaThen('campaign');
-        this._onOpenCashbackModal = () => this.requirePwaThen('cashback');
+        // Header promo banners open join modals directly (no PWA install gate).
+        this._onOpenCampaignModal = () => this.openCampaignModal();
+        this._onOpenCashbackModal = () => this.openCashbackModal();
         this._onAppInstalled = () => {
             this.deferredPrompt = null;
             window.__deferredPwaPrompt = null;
             this.showInstallButton = false;
-            // This fires in the browser tab that installed the app (not standalone),
-            // so force the pending Join Campaign / Join Cashback modal open.
             this.markPwaInstalled();
-            this.$nextTick(() => this.runPendingPromoAction(true));
         };
         window.addEventListener('open-campaign-modal', this._onOpenCampaignModal);
         window.addEventListener('open-cashback-modal', this._onOpenCashbackModal);
