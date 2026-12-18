@@ -5,6 +5,7 @@ namespace App\Services;
 
 use Exception;
 use GuzzleHttp\Client;
+use App\Models\CustomerDeviceToken;
 use App\Models\User;
 use App\Models\NotificationSetting;
 use Illuminate\Support\Facades\Log;
@@ -156,9 +157,15 @@ class FirebaseService
                     ELSE device_token 
                 END")
             ]);
+
+            $customerRemoved = 0;
+            if (DB::getSchemaBuilder()->hasTable('customer_device_tokens')) {
+                $customerRemoved = CustomerDeviceToken::whereIn('token', $this->invalidTokens)->delete();
+            }
             
             Log::info('FCM: Invalid tokens cleaned from database', [
                 'count' => $removedCount,
+                'customer_tokens_removed' => $customerRemoved,
                 'tokens' => count($this->invalidTokens)
             ]);
         } catch (Exception $e) {

@@ -59,6 +59,7 @@ use App\Http\Controllers\Admin\ItemVariationController;
 use App\Http\Controllers\Admin\WaiterAddressController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Frontend\TokenStoreController;
+use App\Http\Controllers\Frontend\CustomerDeviceTokenController;
 use App\Http\Controllers\Admin\MyOrderDetailsController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\AnalyticSectionController;
@@ -317,6 +318,8 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
             Route::get('/', [NotificationController::class, 'index']);
             Route::post('/', [NotificationController::class, 'update']);
             Route::post('/test', [NotificationController::class, 'testPush']);
+            Route::get('/customer-tokens', [NotificationController::class, 'customerTokenStats']);
+            Route::post('/broadcast-customers', [NotificationController::class, 'broadcastCustomers']);
         });
     });
 
@@ -666,6 +669,10 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
         Route::post('/web', [TokenStoreController::class, 'webToken']);
         Route::post('/mobile', [TokenStoreController::class, 'deviceToken']);
     });
+
+    // Public: customer PWA devices (no login) — rate-limited
+    Route::post('/customer-device-token', [CustomerDeviceTokenController::class, 'store'])
+        ->middleware('throttle:30,1');
 
     Route::prefix('campaign')->name('campaign.')->group(function () {
         // Public: List active campaigns (no sensitive data)

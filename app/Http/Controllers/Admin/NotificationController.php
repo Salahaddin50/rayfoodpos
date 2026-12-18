@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\CustomerDeviceToken;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,8 +27,7 @@ class NotificationController extends AdminController
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:settings', only: ['update']),
-            new Middleware('permission:settings', only: ['testPush']),
+            new Middleware('permission:settings', only: ['update', 'testPush', 'customerTokenStats', 'broadcastCustomers']),
         ];
     }
 
@@ -90,6 +90,67 @@ class NotificationController extends AdminController
         return new JsonResponse([
             'status' => true,
             'message' => 'Test notification sent.',
+        ]);
+    }
+
+    /**
+     * Count registered customer PWA device tokens.
+     */
+    public function customerTokenStats(): JsonResponse
+    {
+        $count = CustomerDeviceToken::query()->count();
+
+        return new JsonResponse([
+            'status' => true,
+            'count'  => $count,
+        ]);
+    }
+
+    /**
+     * Broadcast a push notification to all installed customer app devices.
+     */
+    public function broadcastCustomers(Request $request): JsonResponse
+    {
+        $request->validate([
+            'title'       => 'required|string|max:120',
+            'description' => 'required|string|max:500',
+            'url'         => 'nullable|string|max:255',
+        ]);
+
+        $tokens = CustomerDeviceToken::query()
+            ->pluck('token')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($tokens)) {
+            return new JsonResponse([
+                'status'  => false,
+                'message' => 'No customer app devices registered yet. Customers must open the installed app and allow notifications.',
+            ], 422);
+        }
+
+        $data = (object) [
+            'title'       => $request->input('title'),
+            'description' => $request->input('description'),
+            'image'       => null,
+            'url'         => $request->input('url') ?: '/online',
+        ];
+
+        try {
+            $this->firebaseService->sendNotification($data, $tokens, 'customer-broadcast');
+        } catch (\Throwable $e) {
+            return new JsonResponse([
+                'status'  => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+
+        return new JsonResponse([
+            'status'  => true,
+            'message' => 'Notification queued to ' . count($tokens) . ' customer device(s).',
+            'count'   => count($tokens),
         ]);
     }
 }

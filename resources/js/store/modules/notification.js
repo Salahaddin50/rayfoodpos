@@ -43,6 +43,24 @@ export const notification = {
                 });
             });
         },
+        customerTokenStats: function () {
+            return new Promise((resolve, reject) => {
+                axios.get(`/admin/setting/notification/customer-tokens`).then(res => {
+                    resolve(res);
+                }).catch((err) => {
+                    reject(err);
+                });
+            });
+        },
+        broadcastCustomers: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios.post(`/admin/setting/notification/broadcast-customers`, payload).then(res => {
+                    resolve(res);
+                }).catch((err) => {
+                    reject(err);
+                });
+            });
+        },
     },
 
     mutations: {

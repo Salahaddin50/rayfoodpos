@@ -690,6 +690,8 @@
 
 <script>
 import axios from "axios";
+import { initializeApp, getApps } from "firebase/app";
+import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import statusEnum from "../../../enums/modules/statusEnum";
 import menuSectionEnum from "../../../enums/modules/menuSectionEnum";
 import LoadingComponent from "../../frontend/components/LoadingComponent";
@@ -707,6 +709,8 @@ export default {
             installRequiredForPromo: false,
             pendingPromoAction: null,
             pwaInstalledFlag: false,
+            customerPushRegistering: false,
+            customerPushRegistered: false,
             trackForm: {
                 prefix: '+994',
                 number: ''
@@ -860,9 +864,115 @@ export default {
                 this.openCashbackModal();
             }
         },
+        rememberWhatsapp: function (phone) {
+            if (!phone) return;
+            try { localStorage.setItem('online-whatsapp', String(phone)); } catch (e) { /* ignore */ }
+            // Refresh token metadata with phone when possible.
+            this.customerPushRegistered = false;
+            this.$nextTick(() => this.registerCustomerPushIfReady());
+        },
+        isCustomerPushConfigured: function () {
+            const s = this.setting || {};
+            return !!(
+                s.notification_fcm_api_key &&
+                s.notification_fcm_auth_domain &&
+                s.notification_fcm_project_id &&
+                s.notification_fcm_storage_bucket &&
+                s.notification_fcm_messaging_sender_id &&
+                s.notification_fcm_app_id &&
+                s.notification_fcm_public_vapid_key
+            );
+        },
+        registerCustomerPushIfReady: async function () {
+            if (!this.isOnlineOrder || !this.isPwaInstalled) return;
+            if (this.customerPushRegistering || this.customerPushRegistered) return;
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
+            if (!this.isCustomerPushConfigured()) return;
+
+            try {
+                const supported = await isSupported();
+                if (!supported) return;
+            } catch (e) {
+                return;
+            }
+
+            // Only auto-register when permission already granted, or when running as installed PWA.
+            // Asking for permission outside a gesture can fail on some browsers.
+            if (Notification.permission === 'denied') return;
+            if (Notification.permission === 'default' && !this.isStandalone) return;
+
+            this.customerPushRegistering = true;
+            try {
+                if (Notification.permission !== 'granted') {
+                    const permission = await Notification.requestPermission();
+                    if (permission !== 'granted') return;
+                }
+
+                const s = this.setting;
+                const senderIdFromAppId = String(s.notification_fcm_app_id || '').split(':')[1] || '';
+                const firebaseConfig = {
+                    apiKey: s.notification_fcm_api_key,
+                    authDomain: s.notification_fcm_auth_domain,
+                    projectId: s.notification_fcm_project_id,
+                    storageBucket: s.notification_fcm_storage_bucket,
+                    messagingSenderId: senderIdFromAppId || s.notification_fcm_messaging_sender_id,
+                    appId: s.notification_fcm_app_id,
+                    measurementId: s.notification_fcm_measurement_id || undefined,
+                };
+
+                if (!getApps().length) {
+                    initializeApp(firebaseConfig);
+                }
+
+                const messaging = getMessaging();
+                const vapidKey = String(s.notification_fcm_public_vapid_key || '').replace(/\s+/g, '').trim();
+                const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+                    scope: '/firebase-cloud-messaging-push-scope'
+                });
+
+                // Wait briefly for activation
+                if (!registration.active) {
+                    await new Promise((resolve) => {
+                        const sw = registration.installing || registration.waiting;
+                        if (!sw) return resolve();
+                        const done = () => resolve();
+                        sw.addEventListener('statechange', () => {
+                            if (sw.state === 'activated' || sw.state === 'redundant') done();
+                        });
+                        setTimeout(done, 8000);
+                    });
+                }
+
+                const token = await getToken(messaging, {
+                    vapidKey,
+                    serviceWorkerRegistration: registration,
+                });
+                if (!token) return;
+
+                let whatsapp = null;
+                try {
+                    whatsapp = localStorage.getItem('online-whatsapp') || null;
+                } catch (e) { /* ignore */ }
+
+                await axios.post('frontend/customer-device-token', {
+                    token,
+                    branch_id: this.onlineBranchId || null,
+                    whatsapp,
+                    platform: this.isIOSDevice() ? 'ios-pwa' : (this.isAndroidDevice() ? 'android-pwa' : 'web-pwa'),
+                });
+
+                this.customerPushRegistered = true;
+                try { localStorage.setItem('customer-push-token', token.substring(0, 24)); } catch (e) { /* ignore */ }
+            } catch (err) {
+                console.warn('Customer push registration failed:', err?.message || err);
+            } finally {
+                this.customerPushRegistering = false;
+            }
+        },
         markPwaInstalled: function () {
             this.pwaInstalledFlag = true;
             try { localStorage.setItem('pwa-app-installed', '1'); } catch (e) { /* ignore */ }
+            this.$nextTick(() => this.registerCustomerPushIfReady());
         },
         detectInstalledPwa: async function () {
             if (this.isStandalone) {
@@ -1342,6 +1452,7 @@ export default {
                 if (response.data.status) {
                     // Set joined campaign ID immediately
                     this.userCampaignId = Number(campaign.id);
+                    this.rememberWhatsapp(normalizedNumber);
                     this.campaignLoading.isActive = false;
                 } else {
                     alert(response.data.message || 'Failed to join campaign');
@@ -1552,6 +1663,7 @@ export default {
             }).then((response) => {
                 if (response.data.status) {
                     this.userCashbackId = Number(cashback.id);
+                    this.rememberWhatsapp(normalizedNumber);
                     this.cashbackLoading.isActive = false;
                 } else {
                     alert(response.data.message || 'Failed to join cashback');
@@ -1592,6 +1704,8 @@ export default {
         try { this.pwaInstalledFlag = localStorage.getItem('pwa-app-installed') === '1'; } catch (e) { /* ignore */ }
         if (this.isStandalone) {
             this.markPwaInstalled();
+        } else if (this.isPwaInstalled) {
+            this.$nextTick(() => this.registerCustomerPushIfReady());
         }
 
         // Header promo banners: mandatory install modal first, then join.
@@ -1603,7 +1717,10 @@ export default {
             this.showInstallButton = false;
             this.markPwaInstalled();
             this.closeInstallModal();
-            this.$nextTick(() => this.runPendingPromoAction(true));
+            this.$nextTick(() => {
+                this.runPendingPromoAction(true);
+                this.registerCustomerPushIfReady();
+            });
         };
         // If the user installs / opens the installed app and comes back, unlock join.
         this._onPromoVisibility = async () => {

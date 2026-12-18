@@ -127,6 +127,44 @@
             </form>
         </div>
     </div>
+
+    <div class="db-card db-tab-div active mt-4">
+        <div class="db-card-header">
+            <h3 class="db-card-title">{{ $t("label.customer_app_push") || "Customer app push" }}</h3>
+        </div>
+        <div class="db-card-body">
+            <p class="text-sm text-gray-600 mb-4">
+                {{ $t("message.customer_app_push_help") || "Send a notification to customers who installed the app and allowed notifications." }}
+                <span class="font-medium text-heading">
+                    {{ customerTokenCount }} {{ $t("label.devices_registered") || "device(s) registered" }}
+                </span>
+            </p>
+            <div class="form-row">
+                <div class="form-col-12 sm:form-col-6">
+                    <label class="db-field-title after:hidden">{{ $t("label.title") || "Title" }}</label>
+                    <input v-model="broadcastForm.title" type="text" class="db-field-control" maxlength="120" />
+                </div>
+                <div class="form-col-12 sm:form-col-6">
+                    <label class="db-field-title after:hidden">{{ $t("label.url") || "Open URL" }}</label>
+                    <input v-model="broadcastForm.url" type="text" class="db-field-control" placeholder="/online" />
+                </div>
+                <div class="form-col-12">
+                    <label class="db-field-title after:hidden">{{ $t("label.message") || "Message" }}</label>
+                    <textarea v-model="broadcastForm.description" class="db-field-control" rows="3" maxlength="500"></textarea>
+                </div>
+                <div class="form-col-12 flex flex-wrap gap-3">
+                    <button type="button" class="db-btn text-white bg-primary" @click.prevent="sendCustomerBroadcast">
+                        <i class="lab lab-notification"></i>
+                        <span>{{ $t("button.send_to_customers") || "Send to customers" }}</span>
+                    </button>
+                    <button type="button" class="db-btn text-white bg-gray-600" @click.prevent="loadCustomerTokenStats">
+                        <i class="lab lab-refresh-line"></i>
+                        <span>{{ $t("button.refresh") }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </template>
 
 <script>
@@ -152,7 +190,13 @@ export default {
                 notification_fcm_public_vapid_key: "",
             },
             errors: {},
-            notification_fcm_json_file: ""
+            notification_fcm_json_file: "",
+            customerTokenCount: 0,
+            broadcastForm: {
+                title: "",
+                description: "",
+                url: "/online",
+            },
         };
     },
     mounted() {
@@ -170,6 +214,7 @@ export default {
                     notification_fcm_measurement_id: res.data.data.notification_fcm_measurement_id,
                 };
                 this.loading.isActive = false;
+                this.loadCustomerTokenStats();
             })
                 .catch((err) => {
                     this.loading.isActive = false;
@@ -180,6 +225,32 @@ export default {
         }
     },
     methods: {
+        loadCustomerTokenStats() {
+            this.$store.dispatch("notification/customerTokenStats").then((res) => {
+                this.customerTokenCount = Number(res?.data?.count || 0);
+            }).catch(() => {
+                this.customerTokenCount = 0;
+            });
+        },
+        sendCustomerBroadcast() {
+            if (!this.broadcastForm.title.trim() || !this.broadcastForm.description.trim()) {
+                alertService.error(this.$t("message.fill_title_and_message") || "Please enter a title and message.");
+                return;
+            }
+            this.loading.isActive = true;
+            this.$store.dispatch("notification/broadcastCustomers", {
+                title: this.broadcastForm.title.trim(),
+                description: this.broadcastForm.description.trim(),
+                url: (this.broadcastForm.url || "/online").trim(),
+            }).then((res) => {
+                this.loading.isActive = false;
+                alertService.success(res?.data?.message || "Notification sent.");
+                this.loadCustomerTokenStats();
+            }).catch((err) => {
+                this.loading.isActive = false;
+                alertService.error(err?.response?.data?.message || "Failed to send notification.");
+            });
+        },
         changeFile: function (e) {
             this.notification_fcm_json_file = e.target.files[0];
         },
