@@ -1064,6 +1064,7 @@ export default {
                 });
 
                 this.customerPushRegistered = true;
+                console.log('Customer PWA token saved:', token.substring(0, 20) + '...');
                 try { localStorage.setItem('customer-push-token', token.substring(0, 24)); } catch (e) { /* ignore */ }
                 this.refreshEnableNotificationsVisibility();
                 return true;

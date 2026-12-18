@@ -145,17 +145,54 @@ class NotificationController extends AdminController
             'url'         => 'nullable|string|max:255',
         ]);
 
-        $tokens = CustomerDeviceToken::query()
+        // All registered PWA/web push devices: customer PWA tokens plus
+        // admin/staff tokens. Previously this only used customer tokens, so
+        // a successfully saved admin/PWA token still produced a 422 and no
+        // notification was ever sent to the device that was testing it.
+        $customerTokens = CustomerDeviceToken::query()
             ->pluck('token')
             ->filter()
-            ->unique()
             ->values()
             ->all();
+
+        $adminTokens = [];
+        try {
+            \App\Models\User::query()
+                ->where(function ($q) {
+                    $q->whereNotNull('web_token')->where('web_token', '!=', '')
+                      ->orWhereNotNull('device_token')->where('device_token', '!=', '')
+                      ->orWhereNotNull('web_tokens');
+                })
+                ->get(['web_token', 'device_token', 'web_tokens'])
+                ->each(function ($user) use (&$adminTokens) {
+                    if (!empty($user->web_token)) {
+                        $adminTokens[] = $user->web_token;
+                    }
+                    if (!empty($user->device_token)) {
+                        $adminTokens[] = $user->device_token;
+                    }
+                    if (is_array($user->web_tokens)) {
+                        foreach ($user->web_tokens as $t) {
+                            if (!empty($t)) {
+                                $adminTokens[] = $t;
+                            }
+                        }
+                    }
+                });
+        } catch (\Throwable $e) {
+            $adminTokens = [];
+        }
+
+        $customerCount = count(array_unique($customerTokens));
+        $adminCount    = count(array_unique($adminTokens));
+        $tokens = array_values(array_unique(array_filter(array_merge($customerTokens, $adminTokens))));
 
         if (empty($tokens)) {
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'No customer PWA devices registered yet (0). This is the customer PWA (installed web app) — not a native app, and admin-panel tokens do not count. Open the customer PWA from the home screen, tap "Enable notifications", allow, then send again.',
+                'message' => 'No PWA devices registered yet (0 customer PWA, 0 admin). Open the PWA, tap "Enable notifications", allow, then send again.',
+                'customer_pwa_count' => 0,
+                'admin_device_count' => 0,
             ], 422);
         }
 
@@ -179,19 +216,25 @@ class NotificationController extends AdminController
         $failed  = (int) ($result['failed'] ?? 0);
 
         if ($success < 1) {
+            $reason = !empty($result['last_error']) ? ' FCM error: ' . $result['last_error'] : '';
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'Send failed for all customer PWA devices (' . $failed . '). Check Firebase settings and ask customers to reopen the customer PWA and allow notifications.',
+                'message' => 'Send failed for all PWA devices (' . $failed . ').' . $reason,
                 'count'   => count($tokens),
+                'customer_pwa_count' => $customerCount,
+                'admin_device_count' => $adminCount,
                 'success' => $success,
                 'failed'  => $failed,
+                'last_error' => $result['last_error'] ?? null,
             ], 422);
         }
 
         return new JsonResponse([
             'status'  => true,
-            'message' => "Sent to {$success} device(s)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
+            'message' => "Sent to {$success} PWA device(s) ({$customerCount} customer, {$adminCount} admin/staff)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
             'count'   => count($tokens),
+            'customer_pwa_count' => $customerCount,
+            'admin_device_count' => $adminCount,
             'success' => $success,
             'failed'  => $failed,
         ]);

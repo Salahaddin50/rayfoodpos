@@ -17,6 +17,7 @@ class FirebaseService
 {
     public $filePath;
     private $invalidTokens = [];
+    private $lastError = null;
 
     public function sendNotification($data, $fcmTokens, $topicName): array
     {
@@ -86,6 +87,7 @@ class FirebaseService
                     // Check if token is invalid/unregistered
                     $errorCode = $responseData['error']['status'] ?? '';
                     $errorMessage = $responseData['error']['message'] ?? '';
+                    $this->lastError = trim($errorCode . ': ' . $errorMessage, ': ');
                     
                     if (in_array($errorCode, ['NOT_FOUND', 'INVALID_ARGUMENT', 'UNREGISTERED']) || 
                         str_contains($errorMessage, 'Requested entity was not found') ||
@@ -115,6 +117,7 @@ class FirebaseService
                     $this->logFailedNotification($fcmToken, $data, $topicName, $errorMessage);
                 } catch (\Throwable $th) {
                     $failureCount++;
+                    $this->lastError = $th->getMessage();
                     Log::error('FCM: Unexpected error sending notification', [
                         'token' => substr($fcmToken, 0, 20) . '...',
                         'error' => $th->getMessage(),
@@ -150,6 +153,7 @@ class FirebaseService
             'success'         => $successCount,
             'failed'          => $failureCount,
             'invalid_removed' => count($this->invalidTokens),
+            'last_error'      => $this->lastError,
         ];
     }
     
