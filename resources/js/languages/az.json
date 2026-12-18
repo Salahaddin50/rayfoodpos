@@ -925,7 +925,7 @@
         "pwa_install_instructions": "Bu proqramı quraşdırmaq üçün brauzerinizin menyusundan (adətən ünvan sətrində) \"Quraşdır\" və ya \"Ana Ekrana Əlavə Et\" seçimini edin.",
         "pwa_install_ios": "iOS-da bu proqramı quraşdırmaq üçün:\n1. Paylaş düyməsinə toxunun\n2. \"Ana Ekrana Əlavə Et\" seçin",
         "pwa_install_android": "Android-də bu proqramı quraşdırmaq üçün:\n1. Menyuyu toxunun (üç nöqtə)\n2. \"Proqramı Quraşdır\" və ya \"Ana Ekrana Əlavə Et\" seçin",
-        "pwa_required_for_promo": "Keşbek və Kampaniyalardan istifadə etmək üçün əvvəlcə tətbiqi quraşdırın. Artıq quraşdırılıbsa (və ya quraşdırdıqdan sonra) aşağıdakı Davam et düyməsinə toxunun.",
+        "pwa_required_for_promo": "Keşbek və ya Kampaniya əldə etmək üçün tətbiqi quraşdırmaq məcburidir.",
         "driver_added": "Sürücü Uğurla Əlavə Edildi.",
         "no_campaigns_available": "Hal-hazırda heç bir kampaniya mövcud deyil.",
         "no_cashbacks_available": "Hal-hazırda heç bir keşbek proqramı mövcud deyil.",

@@ -128,28 +128,46 @@
         </div>
     </div>
 
-    <!-- PWA Install Instructions Modal (fallback for mobile browsers without beforeinstallprompt) -->
+    <!-- PWA Install Modal: promo = mandatory short message + Install only; footer = optional with instructions -->
     <div ref="installAppModal" id="install-app-modal" class="modal ff-modal">
         <div class="modal-dialog max-w-[500px] relative">
-            <button class="modal-close fa-regular fa-circle-xmark absolute top-5 right-5"
-                    @click.prevent="closeInstallModal"></button>
+            <button
+                v-if="!installRequiredForPromo"
+                class="modal-close fa-regular fa-circle-xmark absolute top-5 right-5"
+                @click.prevent="closeInstallModal"
+            ></button>
             <div class="modal-body">
                 <h3 class="capitalize text-lg font-medium text-center mt-2 mb-4">
                     {{ $t('button.install_app') }}
                 </h3>
-                <p v-if="installRequiredForPromo" class="text-sm text-primary font-medium text-center mb-3">
-                    {{ $t('message.pwa_required_for_promo') }}
-                </p>
-                <p class="text-sm text-gray-700 whitespace-pre-line">
-                    {{ installInstructions }}
-                </p>
-                <button
-                    type="button"
-                    class="w-full mt-6 rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors"
-                    @click.prevent="continueFromInstallModal"
-                >
-                    {{ $t('button.continue') }}
-                </button>
+
+                <!-- Promo banners: mandatory, no extra instructions -->
+                <template v-if="installRequiredForPromo">
+                    <p class="text-sm text-primary font-medium text-center mb-3">
+                        {{ $t('message.pwa_required_for_promo') }}
+                    </p>
+                    <button
+                        type="button"
+                        class="w-full mt-6 rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors"
+                        @click.prevent="installFromPromoModal"
+                    >
+                        {{ $t('button.install_app') }}
+                    </button>
+                </template>
+
+                <!-- Footer Install App: keep platform instructions -->
+                <template v-else>
+                    <p class="text-sm text-gray-700 whitespace-pre-line">
+                        {{ installInstructions }}
+                    </p>
+                    <button
+                        type="button"
+                        class="w-full mt-6 rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors"
+                        @click.prevent="installFromPromoModal"
+                    >
+                        {{ $t('button.install_app') }}
+                    </button>
+                </template>
             </div>
         </div>
     </div>
@@ -752,29 +770,6 @@ export default {
             }
             this.installRequiredForPromo = false;
         },
-        /**
-         * "Continue" on the install modal.
-         * On iOS we cannot detect a home-screen install from Safari, so after the
-         * user has seen the install steps (or already installed), Continue marks
-         * the app as installed and opens the pending Join Campaign / Cashback modal.
-         */
-        continueFromInstallModal: function () {
-            const wasPromoRequired = this.installRequiredForPromo;
-            const pending = this.pendingPromoAction;
-            this.closeInstallModal();
-            if (wasPromoRequired || pending) {
-                this.markPwaInstalled();
-                if (pending) {
-                    this.pendingPromoAction = pending;
-                    this.runPendingPromoAction(true);
-                }
-            }
-        },
-        /**
-         * Promo banners (cashback/campaigns) prefer the installed PWA.
-         * If the browser tab is not standalone / not yet marked installed, show
-         * the same install flow as the footer link; Continue unlocks join.
-         */
         openPromoAction: function (action) {
             if (action === 'campaign') {
                 this.openCampaignModal();
@@ -787,11 +782,21 @@ export default {
             try { localStorage.setItem('pwa-app-installed', '1'); } catch (e) { /* ignore */ }
         },
         detectInstalledPwa: async function () {
-            if (this.isPwaInstalled) {
+            if (this.isStandalone) {
+                this.markPwaInstalled();
                 return true;
             }
-            // Chrome/Edge: ask the browser whether THIS PWA is already installed.
-            // (Needs the manifest related_applications entry; unsupported on iOS.)
+            if (this.pwaInstalledFlag) {
+                return true;
+            }
+            try {
+                if (localStorage.getItem('pwa-app-installed') === '1') {
+                    this.pwaInstalledFlag = true;
+                    return true;
+                }
+            } catch (e) { /* ignore */ }
+
+            // Chrome/Edge: confirm THIS PWA is already installed (even from a browser tab).
             if (typeof navigator.getInstalledRelatedApps === 'function') {
                 try {
                     const apps = await navigator.getInstalledRelatedApps();
@@ -799,22 +804,59 @@ export default {
                         this.markPwaInstalled();
                         return true;
                     }
-                } catch (e) { /* ignore, fall through to install flow */ }
+                } catch (e) { /* ignore */ }
             }
             return false;
         },
+        /**
+         * Banner tap: if app already installed → open join.
+         * Otherwise show the mandatory install modal (message + Install only).
+         */
         requirePwaThen: async function (action) {
-            // Already running in, or confirmed to have, the installed app -> open directly.
-            // NOTE: being installed is enough; do NOT require the current tab to be
-            // standalone, because an installed app never re-fires beforeinstallprompt
-            // in a browser tab, which previously blocked the join modal forever.
             if (await this.detectInstalledPwa()) {
                 this.openPromoAction(action);
                 return;
             }
-
             this.pendingPromoAction = action;
-            this.installApp(true);
+            this.openInstallModal(true);
+        },
+        /**
+         * Install button on the install modal.
+         * Uses the browser install prompt when available. Only a real install
+         * (or confirmed installed app) unlocks join — no skip / Continue bypass.
+         */
+        installFromPromoModal: async function () {
+            // Already installed since the modal opened?
+            if (await this.detectInstalledPwa()) {
+                this.closeInstallModal();
+                this.runPendingPromoAction(true);
+                return;
+            }
+
+            const promptEvent = this.getDeferredPrompt();
+            if (!promptEvent) {
+                // No browser install API yet (common on iOS). Keep the mandatory modal open.
+                return;
+            }
+
+            this.deferredPrompt = promptEvent;
+            try {
+                promptEvent.prompt();
+                const choiceResult = await promptEvent.userChoice;
+                this.deferredPrompt = null;
+                window.__deferredPwaPrompt = null;
+
+                if (choiceResult.outcome === 'accepted') {
+                    this.markPwaInstalled();
+                    this.closeInstallModal();
+                    this.$nextTick(() => this.runPendingPromoAction(true));
+                }
+                // Dismissed: stay on the modal — install remains mandatory for promo.
+            } catch (error) {
+                console.error('Error showing install prompt:', error);
+                this.deferredPrompt = null;
+                window.__deferredPwaPrompt = null;
+            }
         },
         runPendingPromoAction: function (force = false) {
             const action = this.pendingPromoAction;
@@ -822,8 +864,6 @@ export default {
             if (!action) {
                 return;
             }
-            // After a real install (appinstalled event / accepted prompt) open immediately,
-            // even though this browser tab itself is not in standalone display mode.
             if (!force && !this.isPwaInstalled) {
                 return;
             }
@@ -1454,18 +1494,32 @@ export default {
             this.markPwaInstalled();
         }
 
-        // Header promo banners open join modals directly (no PWA install gate).
-        this._onOpenCampaignModal = () => this.openCampaignModal();
-        this._onOpenCashbackModal = () => this.openCashbackModal();
+        // Header promo banners: mandatory install modal first, then join.
+        this._onOpenCampaignModal = () => this.requirePwaThen('campaign');
+        this._onOpenCashbackModal = () => this.requirePwaThen('cashback');
         this._onAppInstalled = () => {
             this.deferredPrompt = null;
             window.__deferredPwaPrompt = null;
             this.showInstallButton = false;
             this.markPwaInstalled();
+            this.closeInstallModal();
+            this.$nextTick(() => this.runPendingPromoAction(true));
+        };
+        // If the user installs / opens the installed app and comes back, unlock join.
+        this._onPromoVisibility = async () => {
+            if (!this.installRequiredForPromo && !this.pendingPromoAction) {
+                return;
+            }
+            if (await this.detectInstalledPwa()) {
+                this.closeInstallModal();
+                this.runPendingPromoAction(true);
+            }
         };
         window.addEventListener('open-campaign-modal', this._onOpenCampaignModal);
         window.addEventListener('open-cashback-modal', this._onOpenCashbackModal);
         window.addEventListener('appinstalled', this._onAppInstalled);
+        document.addEventListener('visibilitychange', this._onPromoVisibility);
+        window.addEventListener('focus', this._onPromoVisibility);
     },
     beforeUnmount() {
         if (this._onOpenCampaignModal) {
@@ -1476,6 +1530,10 @@ export default {
         }
         if (this._onAppInstalled) {
             window.removeEventListener('appinstalled', this._onAppInstalled);
+        }
+        if (this._onPromoVisibility) {
+            document.removeEventListener('visibilitychange', this._onPromoVisibility);
+            window.removeEventListener('focus', this._onPromoVisibility);
         }
     }
 }
