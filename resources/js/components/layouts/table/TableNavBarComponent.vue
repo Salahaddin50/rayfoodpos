@@ -3,56 +3,57 @@
 
     <header class="shadow-xs bg-white ff-header" ref="ffHeader">
         <div class="container flex flex-col lg:flex-row lg:flex-wrap items-center justify-between">
-            <div class="w-full flex items-start justify-between gap-3 xl:gap-8 lg:justify-start lg:w-fit">
-                <div class="flex flex-col items-start gap-1 min-w-0">
+            <div class="w-full flex flex-col items-start gap-1 lg:w-fit">
+                <!-- Logo + actions share one row so buttons center on the logo only -->
+                <div class="w-full flex items-center justify-between gap-3 xl:gap-8 lg:justify-start">
                     <router-link :to="homeRoute"
-                        class="flex-shrink-0">
+                        class="flex-shrink-0 min-w-0">
                         <img class="w-28 sm:w-40" :src="setting.theme_logo" alt="logo">
                     </router-link>
 
-                    <!-- Compact online branch picker under logo -->
-                    <button
-                        v-if="isOnlineOrder"
-                        type="button"
-                        @click.prevent="openBranchModal"
-                        class="online-branch-trigger flex items-center gap-1.5 max-w-[220px] sm:max-w-[280px] rounded-full pl-2 pr-2.5 py-1 text-left transition bg-[#F7F7FC] hover:bg-[#EFF0F6]"
-                    >
-                        <i class="fa-solid fa-location-dot text-[11px] text-primary flex-shrink-0"></i>
-                        <span class="text-[11px] sm:text-xs font-medium text-heading truncate">
-                            {{ selectedBranchLabel }}
-                        </span>
-                        <i class="fa-solid fa-chevron-down text-[9px] text-paragraph flex-shrink-0"></i>
-                    </button>
-                </div>
-
-                <!-- This code for mobile device -->
-                <div class="flex items-center gap-2 lg:hidden">
-                    <div v-if="setting.site_language_switch === enums.activityEnum.ENABLE"
-                        class="block relative dropdown-group w-full sm:w-fit">
-                        <button
-                            class="flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 border transition text-heading bg-white border-gray-200 dropdown-btn">
-                            <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
-                            <span class="whitespace-nowrap uppercase">{{ language.code }}</span>
-                        </button>
-                        <ul v-if="languages.length > 0"
-                            class="p-2 min-w-[180px] rounded-lg shadow-xl absolute top-14 ltr:right-0 rtl:left-0 z-10 border border-gray-200 bg-white transition-all duration-300 origin-top scale-y-0 dropdown-list">
-                            <li @click="changeLanguage(language.id, language.code)" v-for="language in languages"
-                                class="flex items-center gap-2 py-1.5 px-2.5 rounded-md cursor-pointer hover:bg-gray-100">
+                    <!-- This code for mobile device -->
+                    <div class="flex items-center gap-2 lg:hidden">
+                        <div v-if="setting.site_language_switch === enums.activityEnum.ENABLE"
+                            class="block relative dropdown-group w-full sm:w-fit">
+                            <button
+                                class="flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 border transition text-heading bg-white border-gray-200 dropdown-btn">
                                 <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
-                                <span class="text-heading capitalize text-sm uppercase">{{ language.code }}</span>
-                            </li>
-                        </ul>
-                    </div>
+                                <span class="whitespace-nowrap uppercase">{{ language.code }}</span>
+                            </button>
+                            <ul v-if="languages.length > 0"
+                                class="p-2 min-w-[180px] rounded-lg shadow-xl absolute top-14 ltr:right-0 rtl:left-0 z-10 border border-gray-200 bg-white transition-all duration-300 origin-top scale-y-0 dropdown-list">
+                                <li @click="changeLanguage(language.id, language.code)" v-for="language in languages"
+                                    class="flex items-center gap-2 py-1.5 px-2.5 rounded-md cursor-pointer hover:bg-gray-100">
+                                    <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
+                                    <span class="text-heading capitalize text-sm uppercase">{{ language.code }}</span>
+                                </li>
+                            </ul>
+                        </div>
 
-                    <button @click.prevent="openCanvas('cart')" type="button"
-                        class="webcart flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-2.5 transition text-white bg-primary hover:bg-primary-dark">
-                        <i class="fa-solid fa-bag-shopping text-sm"></i>
-                        <span class="whitespace-nowrap text-sm">
-                            {{ currencyFormat(subtotal, setting.site_digit_after_decimal_point,
-                                setting.site_default_currency_symbol, setting.site_currency_position) }}
-                        </span>
-                    </button>
+                        <button @click.prevent="openCanvas('cart')" type="button"
+                            class="webcart flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-2.5 transition text-white bg-primary hover:bg-primary-dark">
+                            <i class="fa-solid fa-bag-shopping text-sm"></i>
+                            <span class="whitespace-nowrap text-sm">
+                                {{ currencyFormat(subtotal, setting.site_digit_after_decimal_point,
+                                    setting.site_default_currency_symbol, setting.site_currency_position) }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
+
+                <!-- Compact online branch picker under logo -->
+                <button
+                    v-if="isOnlineOrder"
+                    type="button"
+                    @click.prevent="openBranchModal"
+                    class="online-branch-trigger flex items-center gap-1.5 max-w-[220px] sm:max-w-[280px] rounded-full pl-2 pr-2.5 py-1 text-left transition bg-[#F7F7FC] hover:bg-[#EFF0F6]"
+                >
+                    <i class="fa-solid fa-location-dot text-[11px] text-primary flex-shrink-0"></i>
+                    <span class="text-[11px] sm:text-xs font-medium text-heading truncate">
+                        {{ selectedBranchLabel }}
+                    </span>
+                    <i class="fa-solid fa-chevron-down text-[9px] text-paragraph flex-shrink-0"></i>
+                </button>
             </div>
 
             <!-- Promo banners: cashback (left) + campaigns (right), half width each.
