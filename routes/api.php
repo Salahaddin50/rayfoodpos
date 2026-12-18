@@ -673,6 +673,8 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
     // Public: customer PWA devices (no login) — rate-limited
     Route::post('/customer-device-token', [CustomerDeviceTokenController::class, 'store'])
         ->middleware('throttle:30,1');
+    Route::post('/customer-device-token/test', [CustomerDeviceTokenController::class, 'test'])
+        ->middleware('throttle:5,1');
 
     Route::prefix('campaign')->name('campaign.')->group(function () {
         // Public: List active campaigns (no sensitive data)

@@ -84,6 +84,22 @@
         </button>
     </div>
 
+    <!-- Push diagnostics: open /online?pushtest=1 on the phone -->
+    <div v-if="pushDebug.visible" class="fixed top-2 inset-x-2 z-[200] max-w-lg mx-auto rounded-xl bg-white shadow-2xl border border-gray-200 p-3 text-xs text-heading">
+        <div class="flex items-center justify-between mb-2">
+            <strong class="text-sm">Push test</strong>
+            <button type="button" class="px-2 text-lg leading-none" @click="pushDebug.visible = false">×</button>
+        </div>
+        <div v-for="(line, i) in pushDebug.info" :key="'i' + i" class="break-all">{{ line }}</div>
+        <div class="flex flex-wrap gap-2 my-2">
+            <button type="button" class="rounded-lg bg-primary text-white px-3 py-2" @click="pushDebugRefresh">Refresh</button>
+            <button type="button" class="rounded-lg bg-primary text-white px-3 py-2" @click="registerCustomerPushIfReady(true).then(pushDebugRefresh)">Re-register</button>
+            <button type="button" class="rounded-lg bg-green-600 text-white px-3 py-2" @click="pushDebugLocal">1. Local test</button>
+            <button type="button" class="rounded-lg bg-green-600 text-white px-3 py-2" @click="pushDebugServer">2. Server test</button>
+        </div>
+        <div v-for="(line, i) in pushDebug.log" :key="'l' + i" class="break-all border-t border-gray-100 pt-1 mt-1">{{ line }}</div>
+    </div>
+
     <!-- Track Order Modal -->
     <div ref="trackOrderModal" id="track-order-modal" class="modal ff-modal">
         <div class="modal-dialog max-w-[500px] relative">
@@ -734,6 +750,11 @@ export default {
             customerPushRegistering: false,
             customerPushRegistered: false,
             showEnableNotifications: false,
+            pushDebug: {
+                visible: false,
+                info: [],
+                log: [],
+            },
             trackForm: {
                 prefix: '+994',
                 number: ''
@@ -1104,7 +1125,7 @@ export default {
 
                 this.customerPushRegistered = true;
                 console.log('Customer PWA token saved:', token.substring(0, 20) + '...');
-                try { localStorage.setItem('customer-push-token', token.substring(0, 24)); } catch (e) { /* ignore */ }
+                try { localStorage.setItem('customer-push-token', token); } catch (e) { /* ignore */ }
                 this.refreshEnableNotificationsVisibility();
                 return true;
             } catch (err) {
@@ -1113,6 +1134,60 @@ export default {
                 return false;
             } finally {
                 this.customerPushRegistering = false;
+            }
+        },
+        pushDebugLog: function (line) {
+            this.pushDebug.log.unshift(new Date().toLocaleTimeString() + ' ' + line);
+        },
+        pushDebugRefresh: async function () {
+            const info = [];
+            info.push('Permission: ' + (typeof Notification !== 'undefined' ? Notification.permission : 'not supported'));
+            info.push('Installed app (standalone): ' + (this.isStandalone ? 'yes' : 'no'));
+            info.push('Page controlled by: ' + (navigator.serviceWorker?.controller?.scriptURL || 'none'));
+            try {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                regs.forEach((r) => info.push('SW: ' + (r.active?.scriptURL || '(not active)') + ' scope ' + r.scope));
+                const reg = await navigator.serviceWorker.getRegistration('/');
+                const sub = reg ? await reg.pushManager.getSubscription() : null;
+                info.push('Push subscription on /sw.js: ' + (sub ? 'yes' : 'NO'));
+            } catch (e) {
+                info.push('SW check failed: ' + (e?.message || e));
+            }
+            let token = '';
+            try { token = localStorage.getItem('customer-push-token') || ''; } catch (e) { /* ignore */ }
+            info.push('Saved token: ' + (token.length > 30 ? token.substring(0, 20) + '...' : 'none - tap Re-register'));
+            this.pushDebug.info = info;
+        },
+        pushDebugLocal: async function () {
+            try {
+                const reg = await this.getCustomerPushServiceWorker();
+                await reg.showNotification('Local test', {
+                    body: 'Shown by the phone itself, without Firebase.',
+                    icon: '/images/default/firebase-logo.png',
+                    badge: '/images/default/firebase-logo.png',
+                    silent: false,
+                    vibrate: [200, 100, 200],
+                    tag: 'local-test-' + Date.now(),
+                    data: { url: '/online' },
+                });
+                this.pushDebugLog('Local test sent to the system. Did a notification appear?');
+            } catch (e) {
+                this.pushDebugLog('Local test FAILED: ' + (e?.message || e));
+            }
+        },
+        pushDebugServer: async function () {
+            let token = '';
+            try { token = localStorage.getItem('customer-push-token') || ''; } catch (e) { /* ignore */ }
+            if (token.length < 30) {
+                this.pushDebugLog('No full token saved yet. Tap Re-register first.');
+                return;
+            }
+            this.pushDebugLog('Asking server to push to this device... lock the phone or go to home screen now.');
+            try {
+                const res = await axios.post('frontend/customer-device-token/test', { token });
+                this.pushDebugLog('Server: ' + (res.data?.message || 'ok'));
+            } catch (e) {
+                this.pushDebugLog('Server FAILED: ' + (e?.response?.data?.message || e?.message || e));
             }
         },
         markPwaInstalled: function () {
@@ -1845,6 +1920,13 @@ export default {
         }).catch((err) => {
             this.loading.isActive = false;
         });
+
+        try {
+            if (new URLSearchParams(window.location.search).get('pushtest') === '1') {
+                this.pushDebug.visible = true;
+                this.pushDebugRefresh();
+            }
+        } catch (e) { /* ignore */ }
 
         // Sync from global prompt if it was captured before this component mounted.
         this.deferredPrompt = window.__deferredPwaPrompt || null;
