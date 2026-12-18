@@ -26,6 +26,9 @@ self.addEventListener('push', (event) => {
         icon: '/images/default/firebase-logo.png',
         badge: '/images/default/firebase-logo.png',
         silent: false,
+        vibrate: [200, 100, 200],
+        renotify: true,
+        timestamp: Date.now(),
         requireInteraction: true,
         tag: 'push-' + Date.now(),
         data: {

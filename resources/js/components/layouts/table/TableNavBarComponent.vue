@@ -14,14 +14,14 @@
                     <!-- This code for mobile device -->
                     <div class="flex items-center gap-2 lg:hidden">
                         <div v-if="setting.site_language_switch === enums.activityEnum.ENABLE"
-                            class="block relative dropdown-group w-full sm:w-fit">
+                            class="block relative z-[130] dropdown-group w-full sm:w-fit">
                             <button
                                 class="flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 border transition text-heading bg-white border-gray-200 dropdown-btn">
                                 <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
                                 <span class="whitespace-nowrap uppercase">{{ language.code }}</span>
                             </button>
                             <ul v-if="languages.length > 0"
-                                class="p-2 min-w-[180px] rounded-lg shadow-xl absolute top-14 ltr:right-0 rtl:left-0 z-10 border border-gray-200 bg-white transition-all duration-300 origin-top scale-y-0 dropdown-list">
+                                class="p-2 min-w-[180px] rounded-lg shadow-xl absolute top-14 ltr:right-0 rtl:left-0 z-[130] border border-gray-200 bg-white transition-all duration-300 origin-top scale-y-0 dropdown-list">
                                 <li @click="changeLanguage(language.id, language.code)" v-for="language in languages"
                                     class="flex items-center gap-2 py-1.5 px-2.5 rounded-md cursor-pointer hover:bg-gray-100">
                                     <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
@@ -58,21 +58,21 @@
 
             <!-- Promo banners: cashback (left) + campaigns (right), half width each.
                  Mockup proportion: 187 x 56 per banner, 13px gap between them. -->
-            <div class="w-full grid grid-cols-2 gap-3 mt-3 lg:order-last lg:mt-2">
+            <div class="promo-banner-scroll w-full flex flex-nowrap gap-3 mt-3 lg:order-last lg:mt-2 overflow-x-auto pb-1 snap-x">
                 <button
                     type="button"
                     @click.prevent="openCashbackBanner"
-                    class="promo-banner promo-banner--cashback relative overflow-hidden flex items-center gap-3 w-full aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
+                    class="promo-banner promo-banner--cashback relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-[78vw] max-w-[340px] sm:w-[300px] lg:w-[340px] aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
                 >
                     <span class="promo-banner__deco" aria-hidden="true"></span>
                     <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/20 flex-shrink-0">
                         <i class="fa-solid fa-wallet text-white text-[17px]"></i>
                     </span>
-                    <span class="relative min-w-0">
-                        <span class="block text-base font-bold text-white leading-[1.15] truncate">
+                    <span class="relative">
+                        <span class="block text-base font-bold text-white leading-[1.15] whitespace-nowrap">
                             {{ $t('label.cashback_banner_title') }}
                         </span>
-                        <span class="block text-[13px] text-white/85 leading-[1.2] truncate mt-[3px]">
+                        <span class="block text-[13px] text-white/85 leading-[1.2] whitespace-nowrap mt-[3px]">
                             {{ $t('label.cashback_banner_subtitle') }}
                         </span>
                     </span>
@@ -80,17 +80,17 @@
                 <button
                     type="button"
                     @click.prevent="openCampaignBanner"
-                    class="promo-banner promo-banner--campaign relative overflow-hidden flex items-center gap-3 w-full aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
+                    class="promo-banner promo-banner--campaign relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-[78vw] max-w-[340px] sm:w-[300px] lg:w-[340px] aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
                 >
                     <span class="promo-banner__deco" aria-hidden="true"></span>
                     <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/15 flex-shrink-0">
                         <i class="fa-solid fa-gift text-white text-[17px]"></i>
                     </span>
-                    <span class="relative min-w-0">
-                        <span class="block text-base font-bold text-white leading-[1.15] truncate">
+                    <span class="relative">
+                        <span class="block text-base font-bold text-white leading-[1.15] whitespace-nowrap">
                             {{ $t('label.campaign_banner_title') }}
                         </span>
-                        <span class="block text-[13px] text-white/85 leading-[1.2] truncate mt-[3px]">
+                        <span class="block text-[13px] text-white/85 leading-[1.2] whitespace-nowrap mt-[3px]">
                             {{ $t('label.campaign_banner_subtitle') }}
                         </span>
                     </span>
@@ -134,14 +134,14 @@
                 </div> -->
 
                 <div v-if="setting.site_language_switch === enums.activityEnum.ENABLE"
-                    class="hidden lg:block relative dropdown-group w-full sm:w-fit">
+                    class="hidden lg:block relative z-[130] dropdown-group w-full sm:w-fit">
                     <button
                         class="flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 border transition text-heading bg-white border-gray-200 dropdown-btn">
                         <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
                         <span class="whitespace-nowrap uppercase">{{ language.code }}</span>
                     </button>
                     <ul v-if="languages.length > 0"
-                        class="p-2 min-w-[180px] rounded-lg shadow-xl absolute top-14 ltr:right-0 rtl:left-0 z-10 border border-gray-200 bg-white transition-all duration-300 origin-top scale-y-0 dropdown-list">
+                        class="p-2 min-w-[180px] rounded-lg shadow-xl absolute top-14 ltr:right-0 rtl:left-0 z-[130] border border-gray-200 bg-white transition-all duration-300 origin-top scale-y-0 dropdown-list">
                         <li @click="changeLanguage(language.id, language.code)" v-for="language in languages"
                             class="flex items-center gap-2 py-1.5 px-2.5 rounded-md cursor-pointer hover:bg-gray-100">
                             <img :src="language.image" alt="flag" class="w-4 h-4 rounded-full">
@@ -459,5 +459,14 @@ export default {
 }
 .promo-banner:hover {
     filter: brightness(1.04);
+}
+/* Horizontally scrollable promo banners: hide scrollbar, keep swipe */
+.promo-banner-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+}
+.promo-banner-scroll::-webkit-scrollbar {
+    display: none;
 }
 </style>

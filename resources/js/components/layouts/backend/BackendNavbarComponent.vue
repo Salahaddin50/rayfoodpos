@@ -532,7 +532,12 @@ export default {
                             reg.showNotification(title, {
                                 body: body,
                                 icon: '/images/default/firebase-logo.png',
+                                badge: '/images/default/firebase-logo.png',
+                                silent: false,
+                                vibrate: [200, 100, 200],
+                                renotify: true,
                                 requireInteraction: true,
+                                tag: 'admin-push-' + Date.now(),
                                 data: { url: url }
                             }).catch((err) => {
                                 console.error('Service worker notification failed:', err);
@@ -552,6 +557,16 @@ export default {
                         console.error('Service worker not ready:', err);
                     });
                 }
+            }
+
+            // Promo/test pushes: banner above is shown; also play a sound so
+            // a foreground device is not silent.
+            if (topicName === 'customer-broadcast' || topicName === 'test-notification') {
+                try {
+                    const a = new Audio(this.setting?.notification_audio || '/audio/notification.mp3');
+                    a.play().catch(() => {});
+                } catch (e) { /* ignore */ }
+                try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { /* ignore */ }
             }
 
             // Show in-app modal and play audio

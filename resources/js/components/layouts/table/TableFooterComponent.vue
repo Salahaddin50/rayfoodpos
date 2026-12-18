@@ -713,7 +713,7 @@
 <script>
 import axios from "axios";
 import { initializeApp, getApps } from "firebase/app";
-import { getMessaging, getToken, isSupported } from "firebase/messaging";
+import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import statusEnum from "../../../enums/modules/statusEnum";
 import menuSectionEnum from "../../../enums/modules/menuSectionEnum";
 import LoadingComponent from "../../frontend/components/LoadingComponent";
@@ -939,6 +939,44 @@ export default {
                 alert(this.$t('message.notifications_enable_failed') || 'Could not enable notifications. Open the installed app and try again.');
             }
         },
+        attachCustomerPushForegroundHandler: function (messaging) {
+            // CRITICAL: when the PWA is open in the foreground, FCM delivers
+            // to the page (onMessage), NOT to the service worker. Without
+            // this handler the message arrives silently — no banner, no sound.
+            if (this._customerOnMessageRegistered) return;
+            this._customerOnMessageRegistered = true;
+            try {
+                onMessage(messaging, async (payload) => {
+                    const title = payload.notification?.title || payload.data?.title || 'Notification';
+                    const body = payload.notification?.body || payload.data?.body || '';
+                    const targetUrl = payload.data?.url || '/online';
+                    const options = {
+                        body,
+                        icon: '/images/default/firebase-logo.png',
+                        badge: '/images/default/firebase-logo.png',
+                        silent: false,
+                        vibrate: [200, 100, 200],
+                        renotify: true,
+                        requireInteraction: true,
+                        tag: 'customer-push-' + Date.now(),
+                        data: { url: targetUrl },
+                    };
+                    try {
+                        const reg = await this.getCustomerPushServiceWorker();
+                        await reg.showNotification(title, options);
+                    } catch (e) {
+                        try { new Notification(title, options); } catch (err) { /* ignore */ }
+                    }
+                    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { /* ignore */ }
+                    try {
+                        const audio = new Audio('/audio/notification.mp3');
+                        audio.play().catch(() => {});
+                    } catch (e) { /* ignore */ }
+                });
+            } catch (e) {
+                this._customerOnMessageRegistered = false;
+            }
+        },
         ensureCustomerPushSettings: async function () {
             if (this.isCustomerPushConfigured()) return true;
             try {
@@ -1034,6 +1072,7 @@ export default {
                 }
 
                 const messaging = getMessaging();
+                this.attachCustomerPushForegroundHandler(messaging);
                 const vapidKey = String(s.notification_fcm_public_vapid_key || '').replace(/\s+/g, '').trim();
                 if (!vapidKey || vapidKey.length < 50) {
                     console.warn('Customer push: VAPID key missing or too short');

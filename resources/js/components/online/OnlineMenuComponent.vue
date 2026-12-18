@@ -25,14 +25,14 @@
                 </Swiper>
             </div>
 
-            <div v-if="categories.length > 0" class="flex flex-wrap gap-3 w-full mb-5 veg-navs">
+            <div v-if="categories.length > 0" class="flex flex-nowrap gap-3 w-full mb-5 veg-navs overflow-x-auto pb-1 veg-navs-scroll">
                 <button
                     :disabled="itemProps.property.type !== null && itemProps.property.type === enums.itemTypeEnum.VEG"
                     @click.prevent="itemProps.property.type === enums.itemTypeEnum.NON_VEG ? itemTypeReset() : itemTypeSet(enums.itemTypeEnum.NON_VEG)"
                     :class="itemProps.property.type === enums.itemTypeEnum.NON_VEG ? 'veg-active' : ''" type="button"
-                    class="flex items-center gap-3 w-fit pl-3 pr-4 py-1.5 rounded-3xl transition hover:shadow-filter hover:bg-white bg-[#EFF0F6]">
+                    class="flex items-center gap-3 w-fit flex-shrink-0 whitespace-nowrap pl-3 pr-4 py-1.5 rounded-3xl transition hover:shadow-filter hover:bg-white bg-[#EFF0F6]">
                     <img :src="setting.image_vag" alt="category" class="h-6">
-                    <span class="capitalize text-sm font-medium text-heading">{{ $t('label.frontend_non_veg') }}</span>
+                    <span class="capitalize text-sm font-medium text-heading whitespace-nowrap">{{ $t('label.frontend_non_veg') }}</span>
                     <i
                         class="lab-close-circle-line text-xl text-red-500 transition opacity-0 ltr:-ml-8 rtl:-mr-8 clear-item-type-filter font-fill-danger lab-font-size-24"></i>
                 </button>
@@ -40,9 +40,9 @@
                     :disabled="itemProps.property.type !== null && itemProps.property.type === enums.itemTypeEnum.NON_VEG"
                     @click.prevent="itemProps.property.type === enums.itemTypeEnum.VEG ? itemTypeReset() : itemTypeSet(enums.itemTypeEnum.VEG)"
                     :class="itemProps.property.type === enums.itemTypeEnum.VEG ? 'veg-active' : ''" type="button"
-                    class="flex items-center gap-3 w-fit pl-3 pr-4 py-1.5 rounded-3xl transition hover:shadow-filter hover:bg-white bg-[#EFF0F6]">
+                    class="flex items-center gap-3 w-fit flex-shrink-0 whitespace-nowrap pl-3 pr-4 py-1.5 rounded-3xl transition hover:shadow-filter hover:bg-white bg-[#EFF0F6]">
                     <img :src="setting.image_non_vag" alt="category" class="h-6">
-                    <span class="capitalize text-sm font-medium text-heading">{{ $t('label.veg') }}</span>
+                    <span class="capitalize text-sm font-medium text-heading whitespace-nowrap">{{ $t('label.veg') }}</span>
                     <i
                         class="lab-close-circle-line text-xl text-red-500 transition opacity-0 ltr:-ml-8 rtl:-mr-8 font-fill-danger lab-font-size-24"></i>
                 </button>

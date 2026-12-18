@@ -14,7 +14,12 @@ messaging.onBackgroundMessage((payload) => {
     const notificationOptions = {
         body: notificationBody,
         icon: '/images/default/firebase-logo.png',
+        badge: '/images/default/firebase-logo.png',
         silent: false,
+        vibrate: [200, 100, 200],
+        renotify: true,
+        requireInteraction: true,
+        tag: 'push-' + Date.now(),
         data: { url: payload.data?.url || '/online' }
     };
     self.registration.showNotification(notificationTitle, notificationOptions);

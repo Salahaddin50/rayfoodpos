@@ -74,6 +74,29 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let payload;
+  try {
+    payload = event.data.json();
+  } catch (e) {
+    payload = { notification: { title: 'New Notification', body: event.data.text() } };
+  }
+  const title = payload.notification?.title || payload.data?.title || 'Notification';
+  const options = {
+    body: payload.notification?.body || payload.data?.body || '',
+    icon: '/images/default/firebase-logo.png',
+    badge: '/images/default/firebase-logo.png',
+    silent: false,
+    vibrate: [200, 100, 200],
+    renotify: true,
+    requireInteraction: true,
+    tag: 'admin-push-' + Date.now(),
+    data: { url: payload.data?.url || '/admin/dashboard' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SHOW_NOTIFICATION' && event.data.title) {
     const options = event.data.options || {};

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rayfood-pos-v4';
+const CACHE_NAME = 'rayfood-pos-v5';
 const PRECACHE = [
   '/themes/default/css/custom.css',
   '/themes/default/fonts/fontawesome/fontawesome.css',
@@ -97,6 +97,9 @@ self.addEventListener('push', (event) => {
     icon: '/images/default/firebase-logo.png',
     badge: '/images/default/firebase-logo.png',
     silent: false,
+    vibrate: [200, 100, 200],
+    renotify: true,
+    timestamp: Date.now(),
     requireInteraction: true,
     tag: 'customer-push-' + Date.now(),
     data: {

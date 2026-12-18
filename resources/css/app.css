@@ -163,7 +163,9 @@
     .profile-paper { @apply invisible opacity-0 scale-0 transition }
     .profile-paper.active { @apply visible opacity-100 scale-100 transition }
     .veg-navs .veg-active { @apply shadow-filter bg-white } 
-    .veg-navs .veg-active i { @apply opacity-100 ltr:ml-0 rtl:mr-0 } 
+    .veg-navs .veg-active i { @apply opacity-100 ltr:ml-0 rtl:mr-0 }
+    .veg-navs-scroll { scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch }
+    .veg-navs-scroll::-webkit-scrollbar { display: none }
     .menu-slides .menu-category-active { @apply bg-primary-light border-primary }
     .dimension-navs .dimension-active { @apply text-heading }
     .ff-header.landing-header.active { @apply shadow-xs bg-white }
