@@ -132,12 +132,15 @@
     <div ref="installAppModal" id="install-app-modal" class="modal ff-modal">
         <div class="modal-dialog max-w-[500px] relative">
             <button
-                v-if="!installRequiredForPromo"
-                class="modal-close fa-regular fa-circle-xmark absolute top-5 right-5"
-                @click.prevent="closeInstallModal"
-            ></button>
+                type="button"
+                class="absolute top-4 right-4 z-20 flex items-center justify-center w-9 h-9 rounded-full text-red-500 hover:bg-red-50 transition-colors"
+                aria-label="Close"
+                @click.prevent="dismissInstallModal"
+            >
+                <i class="fa-regular fa-circle-xmark text-2xl leading-none"></i>
+            </button>
             <div class="modal-body">
-                <h3 class="capitalize text-lg font-medium text-center mt-2 mb-4">
+                <h3 class="capitalize text-lg font-medium text-center mt-2 mb-4 pr-8">
                     {{ $t('button.install_app') }}
                 </h3>
 
@@ -813,6 +816,11 @@ export default {
                 document.body.style.overflowY = "";
             }
             this.installRequiredForPromo = false;
+        },
+        /** X button: close without installing; clear any pending cashback/campaign join. */
+        dismissInstallModal: function () {
+            this.pendingPromoAction = null;
+            this.closeInstallModal();
         },
         openPromoAction: function (action) {
             if (action === 'campaign') {
