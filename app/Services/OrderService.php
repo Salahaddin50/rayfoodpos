@@ -909,6 +909,15 @@ class OrderService
                             ->first();
 
                         if ($onlineUser) {
+                            \App\Models\CampaignActivity::log(
+                                $onlineUser,
+                                \App\Models\CampaignActivity::TYPE_COMPLETE,
+                                \App\Models\CampaignActivity::SOURCE_SYSTEM,
+                                'Completed via free item redeem on order #' . ($this->order->order_serial_no ?? $this->order->id),
+                                (int) $this->order->campaign_id,
+                                (int) $this->order->id
+                            );
+
                             $onlineUser->update([
                                 'campaign_id'        => null,
                                 'campaign_joined_at' => null,
@@ -930,6 +939,31 @@ class OrderService
             // Persist WhatsApp/location into online_users for quick lookup in Admin → Users → Online Users.
             // Includes dining-table orders as well if whatsapp_number is provided.
             app(OnlineUserService::class)->upsertFromOrder($this->order);
+
+            // Log campaign order activity when this order is linked to a campaign.
+            if ($this->order->campaign_id) {
+                try {
+                    $wa = WhatsAppNormalizer::normalize($this->order->whatsapp_number ?? '');
+                    if ($wa !== '') {
+                        $campaignUser = OnlineUser::withoutGlobalScopes()
+                            ->where('branch_id', $this->order->branch_id)
+                            ->where('whatsapp', $wa)
+                            ->first();
+                        if ($campaignUser) {
+                            \App\Models\CampaignActivity::log(
+                                $campaignUser,
+                                \App\Models\CampaignActivity::TYPE_ORDER,
+                                \App\Models\CampaignActivity::SOURCE_SYSTEM,
+                                'Order #' . ($this->order->order_serial_no ?? $this->order->id) . ' counted for campaign',
+                                (int) $this->order->campaign_id,
+                                (int) $this->order->id
+                            );
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Campaign order activity log failed: ' . $e->getMessage());
+                }
+            }
             
             // Dispatch notifications after transaction commits to prevent checkout failure when notification services fail.
             // IMPORTANT: Some providers (e.g., Twilio) can throw TypeError (which is not an Exception), so we catch Throwable.

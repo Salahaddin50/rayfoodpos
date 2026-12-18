@@ -427,6 +427,37 @@
                 </div>
             </div>
 
+            <div class="mt-4 border border-gray-200 rounded-lg overflow-hidden text-left">
+                <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
+                    <h5 class="text-xs font-semibold text-gray-800">
+                        {{ $t('label.campaign_activities') }}
+                    </h5>
+                </div>
+                <div class="max-h-40 overflow-y-auto">
+                    <div
+                        v-if="(campaignProgress.activities || []).length"
+                        class="divide-y divide-gray-100"
+                    >
+                        <div
+                            v-for="activity in campaignProgress.activities"
+                            :key="activity.id"
+                            class="px-3 py-2"
+                        >
+                            <p class="text-xs font-medium text-gray-800 capitalize">
+                                {{ campaignActivityTypeLabel(activity.type) }}
+                            </p>
+                            <p class="text-[11px] text-gray-500 mt-0.5">
+                                {{ activity.created_at }}
+                                <span v-if="activity.note"> · {{ activity.note }}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <p v-else class="text-xs text-gray-500 text-center py-3 px-2">
+                        {{ $t('message.no_campaign_activities') }}
+                    </p>
+                </div>
+            </div>
+
             <button 
                 type="button" 
                 @click="closeProgressModal" 
@@ -1376,6 +1407,11 @@ export default {
         },
         cashbackActivityTypeLabel: function (type) {
             const key = `label.cashback_activity_${type}`;
+            const translated = this.$t(key);
+            return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
+        },
+        campaignActivityTypeLabel: function (type) {
+            const key = `label.campaign_activity_${type}`;
             const translated = this.$t(key);
             return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
         },

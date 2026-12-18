@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+
+class CampaignActivity extends Model
+{
+    protected $table = 'campaign_activities';
+
+    public const TYPE_JOIN = 'join';
+    public const TYPE_ADJUST = 'adjust';
+    public const TYPE_RESET = 'reset';
+    public const TYPE_REMOVE = 'remove';
+    public const TYPE_COMPLETE = 'complete';
+    public const TYPE_ORDER = 'order';
+
+    public const SOURCE_ADMIN = 'admin';
+    public const SOURCE_CUSTOMER = 'customer';
+    public const SOURCE_SYSTEM = 'system';
+
+    protected $fillable = [
+        'online_user_id',
+        'campaign_id',
+        'order_id',
+        'branch_id',
+        'type',
+        'order_count_before',
+        'order_count_after',
+        'source',
+        'created_by',
+        'note',
+    ];
+
+    protected $casts = [
+        'id'                 => 'integer',
+        'online_user_id'     => 'integer',
+        'campaign_id'        => 'integer',
+        'order_id'           => 'integer',
+        'branch_id'          => 'integer',
+        'order_count_before' => 'integer',
+        'order_count_after'  => 'integer',
+        'created_by'         => 'integer',
+    ];
+
+    public function onlineUser()
+    {
+        return $this->belongsTo(OnlineUser::class, 'online_user_id', 'id')->withoutGlobalScopes();
+    }
+
+    public function campaign()
+    {
+        return $this->belongsTo(Campaign::class, 'campaign_id', 'id');
+    }
+
+    public static function tableReady(): bool
+    {
+        try {
+            return Schema::hasTable('campaign_activities');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    public static function log(
+        OnlineUser $onlineUser,
+        string $type,
+        string $source = self::SOURCE_SYSTEM,
+        ?string $note = null,
+        ?int $campaignId = null,
+        ?int $orderId = null,
+        ?int $orderCountBefore = null,
+        ?int $orderCountAfter = null
+    ): ?self {
+        try {
+            if (!self::tableReady()) {
+                return null;
+            }
+
+            return self::create([
+                'online_user_id'     => $onlineUser->id,
+                'campaign_id'        => $campaignId ?? $onlineUser->campaign_id,
+                'order_id'           => $orderId,
+                'branch_id'          => $onlineUser->branch_id,
+                'type'               => $type,
+                'order_count_before' => $orderCountBefore,
+                'order_count_after'  => $orderCountAfter,
+                'source'             => $source,
+                'created_by'         => Auth::id(),
+                'note'               => $note,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('CampaignActivity::log failed', [
+                'type'           => $type,
+                'online_user_id' => $onlineUser->id ?? null,
+                'message'        => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    public static function listForOnlineUser(int $onlineUserId, int $limit = 100): array
+    {
+        try {
+            if (!self::tableReady()) {
+                return [];
+            }
+
+            return self::with(['campaign', 'onlineUser'])
+                ->where('online_user_id', $onlineUserId)
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->map(fn (self $activity) => $activity->toListArray())
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            Log::warning('CampaignActivity::listForOnlineUser failed', [
+                'online_user_id' => $onlineUserId,
+                'message'        => $e->getMessage(),
+            ]);
+            return [];
+        }
+    }
+
+    public static function listForCampaign(int $campaignId, int $limit = 100): array
+    {
+        try {
+            if (!self::tableReady()) {
+                return [];
+            }
+
+            return self::with(['campaign', 'onlineUser'])
+                ->where('campaign_id', $campaignId)
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->map(fn (self $activity) => $activity->toListArray())
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            Log::warning('CampaignActivity::listForCampaign failed', [
+                'campaign_id' => $campaignId,
+                'message'     => $e->getMessage(),
+            ]);
+            return [];
+        }
+    }
+
+    public function toListArray(): array
+    {
+        return [
+            'id'                 => $this->id,
+            'type'               => $this->type,
+            'order_count_before' => $this->order_count_before,
+            'order_count_after'  => $this->order_count_after,
+            'source'             => $this->source,
+            'note'               => $this->note,
+            'campaign_id'        => $this->campaign_id,
+            'campaign_name'      => $this->campaign?->name,
+            'order_id'           => $this->order_id,
+            'whatsapp'           => $this->onlineUser?->whatsapp,
+            'created_at'         => $this->created_at?->format('Y-m-d H:i:s'),
+        ];
+    }
+}

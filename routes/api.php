@@ -544,6 +544,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::match(['post', 'put', 'patch'], '/{onlineUser}', [OnlineUserController::class, 'update']);
         Route::delete('/{onlineUser}', [OnlineUserController::class, 'destroy']);
         Route::post('/{onlineUser}/campaign-progress', [OnlineUserController::class, 'updateCampaignProgress']);
+        Route::get('/{onlineUser}/campaign-activities', [OnlineUserController::class, 'campaignActivities']);
         Route::post('/{onlineUser}/cashback-status', [OnlineUserController::class, 'updateCashbackStatus']);
         Route::get('/{onlineUser}/cashback-activities', [OnlineUserController::class, 'cashbackActivities']);
     });

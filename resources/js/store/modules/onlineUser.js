@@ -108,6 +108,14 @@ export const onlineUser = {
                     .catch((err) => reject(err));
             });
         },
+        campaignActivities: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios
+                    .get(`admin/online-users/${payload.id}/campaign-activities`)
+                    .then((res) => resolve(res))
+                    .catch((err) => reject(err));
+            });
+        },
     },
     mutations: {
         lists: function (state, payload) {

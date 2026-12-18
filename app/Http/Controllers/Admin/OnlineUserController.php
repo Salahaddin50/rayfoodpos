@@ -9,6 +9,7 @@ use App\Http\Resources\OnlineUserResource;
 use App\Exports\OnlineUserExport;
 use App\Exports\OnlineUserSampleExport;
 use App\Imports\OnlineUserImport;
+use App\Models\CampaignActivity;
 use App\Models\CashbackActivity;
 use App\Models\OnlineUser;
 use App\Services\OnlineUserService;
@@ -32,7 +33,7 @@ class OnlineUserController extends Controller implements HasMiddleware
     {
         return [
             // Only admins can access this section (per requirement).
-            new Middleware('permission:online_users', only: ['index', 'export', 'downloadSample', 'import', 'cashbackActivities']),
+            new Middleware('permission:online_users', only: ['index', 'export', 'downloadSample', 'import', 'cashbackActivities', 'campaignActivities']),
             new Middleware('permission:online_users_create', only: ['store']),
             new Middleware('permission:online_users_edit', only: ['update']),
             new Middleware('permission:online_users_delete', only: ['destroy']),
@@ -101,16 +102,28 @@ class OnlineUserController extends Controller implements HasMiddleware
             }
 
             $cashbackId = $data['cashback_id'] ?? null;
+            $campaignId = $data['campaign_id'] ?? null;
             $onlineUser = OnlineUser::create([
                 'branch_id'          => $branchId,
                 'whatsapp'           => $whatsapp,
                 'location'           => $data['location'] ?? null,
-                'campaign_id'        => $data['campaign_id'] ?? null,
+                'campaign_id'        => $campaignId,
+                'campaign_joined_at' => $campaignId ? now() : null,
                 'cashback_id'        => $cashbackId,
                 'cashback_balance'   => 0,
                 'cashback_joined_at' => $cashbackId ? now() : null,
                 'cashback_status'    => $cashbackId ? \App\Enums\Status::ACTIVE : null,
             ]);
+
+            if ($campaignId) {
+                CampaignActivity::log(
+                    $onlineUser,
+                    CampaignActivity::TYPE_JOIN,
+                    CampaignActivity::SOURCE_ADMIN,
+                    'Enrolled by admin',
+                    (int) $campaignId
+                );
+            }
 
             if ($cashbackId) {
                 CashbackActivity::log(
@@ -150,14 +163,24 @@ class OnlineUserController extends Controller implements HasMiddleware
             }
 
             $cashbackId = $data['cashback_id'] ?? null;
+            $campaignId = $data['campaign_id'] ?? null;
             $previousCashbackId = $onlineUser->cashback_id;
+            $previousCampaignId = $onlineUser->campaign_id;
             $balanceBefore = (float) ($onlineUser->cashback_balance ?? 0);
             $payload = [
                 'whatsapp'    => $whatsapp,
                 'location'    => $data['location'] ?? null,
-                'campaign_id' => $data['campaign_id'] ?? null,
+                'campaign_id' => $campaignId,
                 'cashback_id' => $cashbackId,
             ];
+
+            if (!$campaignId) {
+                $payload['campaign_joined_at'] = null;
+                $payload['campaign_manual_order_count'] = null;
+            } elseif ((int) $onlineUser->campaign_id !== (int) $campaignId) {
+                $payload['campaign_joined_at'] = now();
+                $payload['campaign_manual_order_count'] = null;
+            }
 
             if (!$cashbackId) {
                 $payload['cashback_balance'] = 0;
@@ -173,6 +196,24 @@ class OnlineUserController extends Controller implements HasMiddleware
 
             $onlineUser->update($payload);
             $onlineUser = $onlineUser->fresh()->load(['campaign', 'cashback']);
+
+            if (!$campaignId && $previousCampaignId) {
+                CampaignActivity::log(
+                    $onlineUser,
+                    CampaignActivity::TYPE_REMOVE,
+                    CampaignActivity::SOURCE_ADMIN,
+                    'Removed by admin',
+                    (int) $previousCampaignId
+                );
+            } elseif ($campaignId && (int) $previousCampaignId !== (int) $campaignId) {
+                CampaignActivity::log(
+                    $onlineUser,
+                    CampaignActivity::TYPE_JOIN,
+                    CampaignActivity::SOURCE_ADMIN,
+                    $previousCampaignId ? 'Switched campaign by admin' : 'Enrolled by admin',
+                    (int) $campaignId
+                );
+            }
 
             if (!$cashbackId && $previousCashbackId) {
                 CashbackActivity::log(
@@ -272,10 +313,22 @@ class OnlineUserController extends Controller implements HasMiddleware
                         ]);
                     }
                     
+                    $countBefore = $onlineUser->campaign_manual_order_count;
+                    $campaignIdForLog = $onlineUser->campaign_id ? (int) $onlineUser->campaign_id : null;
                     $onlineUser->update([
                         'campaign_joined_at' => now(),
                         'campaign_manual_order_count' => null, // Clear manual override
                     ]);
+                    CampaignActivity::log(
+                        $onlineUser->fresh(),
+                        CampaignActivity::TYPE_RESET,
+                        CampaignActivity::SOURCE_ADMIN,
+                        'Progress reset by admin',
+                        $campaignIdForLog,
+                        null,
+                        $countBefore !== null ? (int) $countBefore : null,
+                        null
+                    );
                     return response([
                         'status' => true,
                         'message' => 'Campaign progress reset successfully. Order count will start from now.' . ($deletedCount > 0 ? " Deleted {$deletedCount} completion record(s)." : ''),
@@ -291,6 +344,10 @@ class OnlineUserController extends Controller implements HasMiddleware
                     if (!$onlineUser->campaign_id || !$onlineUser->campaign) {
                         return response(['status' => false, 'message' => 'User is not enrolled in a campaign'], 422);
                     }
+
+                    $countBefore = $onlineUser->campaign_manual_order_count !== null
+                        ? (int) $onlineUser->campaign_manual_order_count
+                        : null;
                     
                     // Directly set the manual order count
                     $onlineUser->campaign_manual_order_count = $desiredOrderCount;
@@ -306,6 +363,17 @@ class OnlineUserController extends Controller implements HasMiddleware
                     
                     // Verify the update was saved
                     $onlineUser->refresh();
+
+                    CampaignActivity::log(
+                        $onlineUser,
+                        CampaignActivity::TYPE_ADJUST,
+                        CampaignActivity::SOURCE_ADMIN,
+                        'Order count set by admin',
+                        (int) $onlineUser->campaign_id,
+                        null,
+                        $countBefore,
+                        (int) $desiredOrderCount
+                    );
                     
                     \Log::info('Manual order count set', [
                         'online_user_id' => $onlineUser->id,
@@ -370,6 +438,13 @@ class OnlineUserController extends Controller implements HasMiddleware
                         'campaign_joined_at' => null,
                         'campaign_manual_order_count' => null, // Clear manual override
                     ]);
+                    CampaignActivity::log(
+                        $onlineUser->fresh(),
+                        CampaignActivity::TYPE_REMOVE,
+                        CampaignActivity::SOURCE_ADMIN,
+                        'Removed by admin',
+                        $campaignIdToRemove ? (int) $campaignIdToRemove : null
+                    );
                     return response([
                         'status' => true,
                         'message' => 'Campaign removed from user successfully.' . ($deletedCount > 0 ? " Deleted {$deletedCount} completion record(s)." : ''),
@@ -406,6 +481,14 @@ class OnlineUserController extends Controller implements HasMiddleware
                             'completed_at'   => now(),
                             'final_order_id' => null, // No specific order for manual completion
                         ]);
+
+                        CampaignActivity::log(
+                            $onlineUser,
+                            CampaignActivity::TYPE_COMPLETE,
+                            CampaignActivity::SOURCE_ADMIN,
+                            'Marked complete by admin',
+                            (int) $campaign->id
+                        );
 
                         // Optionally remove user from campaign (uncomment if desired)
                         // $onlineUser->update([
@@ -576,6 +659,18 @@ class OnlineUserController extends Controller implements HasMiddleware
             return response([
                 'status' => true,
                 'data'   => CashbackActivity::listForOnlineUser((int) $onlineUser->id, 100),
+            ]);
+        } catch (\Throwable $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function campaignActivities(OnlineUser $onlineUser)
+    {
+        try {
+            return response([
+                'status' => true,
+                'data'   => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 100),
             ]);
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);

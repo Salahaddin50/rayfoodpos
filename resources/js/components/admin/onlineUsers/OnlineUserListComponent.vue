@@ -521,6 +521,50 @@
                             </p>
                         </div>
                     </div>
+
+                    <div class="border border-gray-200 rounded-lg overflow-hidden">
+                        <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
+                            <h4 class="text-sm font-medium text-gray-900">
+                                {{ $t("label.campaign_activities") || "Campaign Activities" }}
+                            </h4>
+                        </div>
+                        <div class="max-h-56 overflow-y-auto">
+                            <table v-if="campaignActivities.length" class="w-full text-xs">
+                                <thead class="bg-white sticky top-0">
+                                    <tr class="text-left text-gray-500 border-b">
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.date") || "Date" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.type") || "Type" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.orders") || "Orders" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.note") || "Note" }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="activity in campaignActivities"
+                                        :key="activity.id"
+                                        class="border-b border-gray-100 last:border-0"
+                                    >
+                                        <td class="px-3 py-2 whitespace-nowrap text-gray-600">{{ activity.created_at }}</td>
+                                        <td class="px-3 py-2">
+                                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize">
+                                                {{ campaignActivityTypeLabel(activity.type) }}
+                                            </span>
+                                        </td>
+                                        <td class="px-3 py-2 whitespace-nowrap text-gray-700">
+                                            <span v-if="activity.order_count_after !== null && activity.order_count_after !== undefined">
+                                                {{ activity.order_count_after }}
+                                            </span>
+                                            <span v-else>-</span>
+                                        </td>
+                                        <td class="px-3 py-2 text-gray-500">{{ activity.note || '-' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p v-else class="text-xs text-gray-500 text-center py-4 px-3">
+                                {{ $t("message.no_campaign_activities") || "No campaign activities yet." }}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap gap-3 mt-6">
@@ -600,6 +644,7 @@ export default {
             adjustOrderCount: null,
             adjustCashbackBalance: null,
             cashbackActivities: [],
+            campaignActivities: [],
         };
     },
     computed: {
@@ -845,12 +890,15 @@ export default {
         openCampaignStatusModal(row) {
             this.selectedCampaignUser = row;
             this.adjustOrderCount = row.campaign_progress?.current_progress || 0;
+            this.campaignActivities = [];
             appService.modalShow(this.$refs.campaignStatusModal);
+            this.loadCampaignActivities();
         },
         closeCampaignStatusModal() {
             appService.modalHide(this.$refs.campaignStatusModal);
             this.selectedCampaignUser = null;
             this.adjustOrderCount = null;
+            this.campaignActivities = [];
         },
         adjustOrderCountAction() {
             if (!this.selectedCampaignUser || this.adjustOrderCount === null || this.adjustOrderCount < 0) {
@@ -887,6 +935,7 @@ export default {
                                 this.selectedCampaignUser = updatedUser;
                                 this.adjustOrderCount = updatedUser.campaign_progress?.current_progress || 0;
                             }
+                            this.loadCampaignActivities();
                         })
                         .catch(() => {
                             this.loading.isActive = false;
@@ -919,6 +968,7 @@ export default {
                                 this.selectedCampaignUser = updatedUser;
                                 this.adjustOrderCount = updatedUser.campaign_progress?.current_progress || 0;
                             }
+                            this.loadCampaignActivities();
                         })
                         .catch(() => {
                             this.loading.isActive = false;
@@ -951,6 +1001,7 @@ export default {
                                 this.selectedCampaignUser = updatedUser;
                                 this.adjustOrderCount = updatedUser.campaign_progress?.current_progress || 0;
                             }
+                            this.loadCampaignActivities();
                         })
                         .catch(() => {
                             this.loading.isActive = false;
@@ -1027,6 +1078,24 @@ export default {
             if (value > 0) return `+${formatted}`;
             if (value < 0) return `-${formatted}`;
             return formatted;
+        },
+        campaignActivityTypeLabel(type) {
+            const key = `label.campaign_activity_${type}`;
+            const translated = this.$t(key);
+            return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
+        },
+        loadCampaignActivities() {
+            if (!this.selectedCampaignUser?.id) {
+                this.campaignActivities = [];
+                return Promise.resolve();
+            }
+            return this.$store.dispatch("onlineUser/campaignActivities", {
+                id: this.selectedCampaignUser.id,
+            }).then((res) => {
+                this.campaignActivities = res?.data?.data || [];
+            }).catch(() => {
+                this.campaignActivities = [];
+            });
         },
         openCashbackStatusModal(row) {
             this.selectedCashbackUser = row;

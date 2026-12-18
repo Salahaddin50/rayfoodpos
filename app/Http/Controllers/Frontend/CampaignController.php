@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Enums\CampaignType;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CampaignActivity;
 use App\Models\OnlineUser;
 use App\Models\Order;
 use App\Support\WhatsAppNormalizer;
@@ -248,6 +249,14 @@ class CampaignController extends Controller
                 'campaign_joined_at' => now(), // Always use current time, even if campaign started earlier
             ]);
 
+            CampaignActivity::log(
+                $onlineUser->fresh(),
+                CampaignActivity::TYPE_JOIN,
+                CampaignActivity::SOURCE_CUSTOMER,
+                'Joined by customer',
+                (int) $campaign->id
+            );
+
             return response()->json([
                 'status'  => true,
                 'message' => 'Successfully joined the campaign!',
@@ -393,6 +402,11 @@ class CampaignController extends Controller
                         // User completed this campaign - show completion status
                         $campaign = $completedCampaign->campaign;
                         
+                        $completedUser = OnlineUser::withoutGlobalScopes()
+                            ->where('branch_id', $request->branch_id)
+                            ->where('whatsapp', $whatsapp)
+                            ->first();
+
                         return response()->json([
                             'status' => true,
                             'data'   => [
@@ -408,6 +422,9 @@ class CampaignController extends Controller
                                     'category_id'  => $campaign->freeItem->item_category_id,
                                     'category_name' => $campaign->freeItem->category->name ?? null,
                                 ] : null,
+                                'activities'         => $completedUser
+                                    ? CampaignActivity::listForOnlineUser((int) $completedUser->id, 50)
+                                    : [],
                             ],
                         ]);
                     }
@@ -462,11 +479,12 @@ class CampaignController extends Controller
                 return response()->json([
                     'status' => true,
                     'data'   => [
-                        'campaign_id'   => $campaign->id,
-                        'campaign_name' => $campaign->name,
-                        'type'          => 'percentage',
+                        'campaign_id'    => $campaign->id,
+                        'campaign_name'  => $campaign->name,
+                        'type'           => 'percentage',
                         'discount_value' => (float) $campaign->discount_value,
-                        'message'       => 'Please approach the branch for your discount.',
+                        'message'        => 'Please approach the branch for your discount.',
+                        'activities'     => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 50),
                     ],
                 ]);
             }
@@ -616,6 +634,7 @@ class CampaignController extends Controller
                     ] : null,
                     'is_complete'        => $progressForRewards >= $requiredPurchases,
                     'is_completed'       => $isCompleted, // Check completion record
+                    'activities'         => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 50),
                 ],
             ]);
         } catch (ValidationException $exception) {
