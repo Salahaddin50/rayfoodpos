@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class CashbackActivity extends Model
 {
@@ -48,7 +50,8 @@ class CashbackActivity extends Model
 
     public function onlineUser()
     {
-        return $this->belongsTo(OnlineUser::class, 'online_user_id', 'id');
+        // History must still resolve the phone even if branch scope would hide the user.
+        return $this->belongsTo(OnlineUser::class, 'online_user_id', 'id')->withoutGlobalScopes();
     }
 
     public function cashback()
@@ -56,8 +59,18 @@ class CashbackActivity extends Model
         return $this->belongsTo(Cashback::class, 'cashback_id', 'id');
     }
 
+    public static function tableReady(): bool
+    {
+        try {
+            return Schema::hasTable('cashback_activities');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     /**
-     * Record a cashback ledger entry for an online user.
+     * Record a cashback ledger entry. Never throws — cashback flows must keep working
+     * even if the activities table is missing or logging fails.
      */
     public static function log(
         OnlineUser $onlineUser,
@@ -67,21 +80,85 @@ class CashbackActivity extends Model
         string $source = self::SOURCE_SYSTEM,
         ?string $note = null,
         ?int $cashbackId = null
-    ): self {
-        $amount = round($balanceAfter - $balanceBefore, 6);
+    ): ?self {
+        try {
+            if (!self::tableReady()) {
+                return null;
+            }
 
-        return self::create([
-            'online_user_id' => $onlineUser->id,
-            'cashback_id'    => $cashbackId ?? $onlineUser->cashback_id,
-            'branch_id'      => $onlineUser->branch_id,
-            'type'           => $type,
-            'amount'         => $amount,
-            'balance_before' => $balanceBefore,
-            'balance_after'  => $balanceAfter,
-            'source'         => $source,
-            'created_by'     => Auth::id(),
-            'note'           => $note,
-        ]);
+            $amount = round($balanceAfter - $balanceBefore, 6);
+
+            return self::create([
+                'online_user_id' => $onlineUser->id,
+                'cashback_id'    => $cashbackId ?? $onlineUser->cashback_id,
+                'branch_id'      => $onlineUser->branch_id,
+                'type'           => $type,
+                'amount'         => $amount,
+                'balance_before' => $balanceBefore,
+                'balance_after'  => $balanceAfter,
+                'source'         => $source,
+                'created_by'     => Auth::id(),
+                'note'           => $note,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('CashbackActivity::log failed', [
+                'type'           => $type,
+                'online_user_id' => $onlineUser->id ?? null,
+                'message'        => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    /**
+     * Safe list helper used by admin + frontend endpoints.
+     */
+    public static function listForOnlineUser(int $onlineUserId, int $limit = 100): array
+    {
+        try {
+            if (!self::tableReady()) {
+                return [];
+            }
+
+            return self::with(['cashback', 'onlineUser'])
+                ->where('online_user_id', $onlineUserId)
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->map(fn (self $activity) => $activity->toListArray())
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            Log::warning('CashbackActivity::listForOnlineUser failed', [
+                'online_user_id' => $onlineUserId,
+                'message'        => $e->getMessage(),
+            ]);
+            return [];
+        }
+    }
+
+    public static function listForCashback(int $cashbackId, int $limit = 100): array
+    {
+        try {
+            if (!self::tableReady()) {
+                return [];
+            }
+
+            return self::with(['cashback', 'onlineUser'])
+                ->where('cashback_id', $cashbackId)
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->map(fn (self $activity) => $activity->toListArray())
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            Log::warning('CashbackActivity::listForCashback failed', [
+                'cashback_id' => $cashbackId,
+                'message'     => $e->getMessage(),
+            ]);
+            return [];
+        }
     }
 
     public function toListArray(): array

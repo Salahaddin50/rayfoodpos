@@ -573,17 +573,9 @@ class OnlineUserController extends Controller implements HasMiddleware
     public function cashbackActivities(OnlineUser $onlineUser)
     {
         try {
-            $activities = CashbackActivity::with(['cashback', 'onlineUser'])
-                ->where('online_user_id', $onlineUser->id)
-                ->orderByDesc('id')
-                ->limit(100)
-                ->get()
-                ->map(fn (CashbackActivity $activity) => $activity->toListArray())
-                ->values();
-
             return response([
                 'status' => true,
-                'data'   => $activities,
+                'data'   => CashbackActivity::listForOnlineUser((int) $onlineUser->id, 100),
             ]);
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);

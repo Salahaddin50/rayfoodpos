@@ -205,13 +205,6 @@ class CashbackController extends Controller
             }
 
             $cashback = $onlineUser->cashback;
-            $activities = CashbackActivity::with('cashback')
-                ->where('online_user_id', $onlineUser->id)
-                ->orderByDesc('id')
-                ->limit(50)
-                ->get()
-                ->map(fn (CashbackActivity $activity) => $activity->toListArray())
-                ->values();
 
             return response()->json([
                 'status' => true,
@@ -223,7 +216,7 @@ class CashbackController extends Controller
                     'status'             => $onlineUser->cashback_status,
                     'cashback_joined_at' => $onlineUser->cashback_joined_at?->format('Y-m-d H:i:s'),
                     'description'        => $cashback->description,
-                    'activities'         => $activities,
+                    'activities'         => CashbackActivity::listForOnlineUser((int) $onlineUser->id, 50),
                 ],
             ]);
         } catch (ValidationException $exception) {

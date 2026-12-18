@@ -81,17 +81,9 @@ class CashbackController extends AdminController
     public function activities(Cashback $cashback)
     {
         try {
-            $activities = CashbackActivity::with(['cashback', 'onlineUser'])
-                ->where('cashback_id', $cashback->id)
-                ->orderByDesc('id')
-                ->limit(100)
-                ->get()
-                ->map(fn (CashbackActivity $activity) => $activity->toListArray())
-                ->values();
-
             return response([
                 'status' => true,
-                'data'   => $activities,
+                'data'   => CashbackActivity::listForCashback((int) $cashback->id, 100),
             ]);
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
