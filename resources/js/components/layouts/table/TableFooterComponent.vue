@@ -56,7 +56,7 @@
                             @click.prevent="enableCustomerNotifications"
                             class="text-sm capitalize text-primary font-medium hover:text-primary-dark transition-colors"
                         >
-                            {{ $t('button.enable_notifications') }}
+                            {{ notificationsBlocked ? $t('button.notifications_blocked_enable') : $t('button.enable_notifications') }}
                         </a>
                     </div>
                 </div>
@@ -72,16 +72,41 @@
 
     <!-- Sticky prompt: phones often miss the footer link -->
     <div
-        v-if="isOnlineOrder && showEnableNotifications"
+        v-if="isOnlineOrder && showEnableNotifications && !(notificationsBlocked && blockedHintDismissed)"
         class="fixed bottom-0 inset-x-0 z-[90] px-3 pb-3 safe-area-bottom"
     >
-        <button
-            type="button"
-            class="w-full max-w-lg mx-auto flex items-center justify-center gap-2 rounded-xl bg-primary text-white text-sm font-semibold py-3 px-4 shadow-lg"
-            @click.prevent="enableCustomerNotifications"
-        >
-            {{ $t('button.enable_notifications') }}
-        </button>
+        <div class="w-full max-w-lg mx-auto flex items-stretch gap-2">
+            <button
+                type="button"
+                class="flex-1 flex items-center justify-center gap-2 rounded-xl text-white text-sm font-semibold py-3 px-4 shadow-lg"
+                :class="notificationsBlocked ? 'bg-amber-500' : 'bg-primary'"
+                @click.prevent="enableCustomerNotifications"
+            >
+                {{ notificationsBlocked ? $t('button.notifications_blocked_enable') : $t('button.enable_notifications') }}
+            </button>
+            <button
+                v-if="notificationsBlocked"
+                type="button"
+                class="rounded-xl bg-white text-heading text-lg font-semibold px-4 shadow-lg"
+                @click.prevent="dismissBlockedHint"
+            >×</button>
+        </div>
+    </div>
+
+    <!-- How to unblock notifications (browsers cannot re-prompt once blocked) -->
+    <div v-if="showBlockedHelp" class="fixed inset-0 z-[210] flex items-end sm:items-center justify-center bg-black/50 p-3" @click.self="showBlockedHelp = false">
+        <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <h3 class="text-base font-semibold text-heading mb-3">{{ $t('label.notifications_unblock_title') }}</h3>
+            <ol class="list-decimal pl-5 space-y-2 text-sm text-heading">
+                <li>{{ $t('message.notifications_unblock_step1') }}</li>
+                <li>{{ $t('message.notifications_unblock_step2') }}</li>
+                <li>{{ $t('message.notifications_unblock_step3') }}</li>
+                <li>{{ $t('message.notifications_unblock_step4') }}</li>
+            </ol>
+            <button type="button" class="mt-4 w-full rounded-xl bg-primary text-white text-sm font-semibold py-3" @click="showBlockedHelp = false">
+                {{ $t('button.got_it') }}
+            </button>
+        </div>
     </div>
 
     <!-- Push diagnostics: open /online?pushtest=1 on the phone -->
@@ -751,6 +776,9 @@ export default {
             customerPushRegistered: false,
             showEnableNotifications: false,
             customerPushLastError: '',
+            notificationsBlocked: false,
+            blockedHintDismissed: false,
+            showBlockedHelp: false,
             pushDebug: {
                 visible: false,
                 info: [],
@@ -940,11 +968,16 @@ export default {
                 this.showEnableNotifications = false;
                 return;
             }
-            if (Notification.permission === 'denied') {
-                this.showEnableNotifications = false;
+            this.notificationsBlocked = Notification.permission === 'denied';
+            if (this.notificationsBlocked) {
+                this.showEnableNotifications = true;
                 return;
             }
             this.showEnableNotifications = !this.customerPushRegistered || Notification.permission !== 'granted';
+        },
+        dismissBlockedHint: function () {
+            this.blockedHintDismissed = true;
+            try { localStorage.setItem('push-blocked-hint-dismissed', '1'); } catch (e) { /* ignore */ }
         },
         requestNotificationPermissionNow: function () {
             // Chrome only shows the prompt while the tap is still "fresh", so this
@@ -963,12 +996,17 @@ export default {
                 alert(this.$t('message.notifications_open_installed_app') || 'Open the app from your home screen, then tap Enable notifications.');
                 return;
             }
+            if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+                this.showBlockedHelp = true;
+                return;
+            }
             await this.requestNotificationPermissionNow();
             const ok = await this.registerCustomerPushIfReady(true);
             if (ok) {
                 alert(this.$t('message.notifications_enabled') || 'Notifications enabled. You can receive offers now.');
             } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
-                alert(this.$t('message.notifications_blocked') || 'Notifications are blocked. Allow them in your phone settings for this app.');
+                this.refreshEnableNotificationsVisibility();
+                this.showBlockedHelp = true;
             } else {
                 alert(this.$t('message.notifications_enable_failed') || 'Could not enable notifications. Open the installed app and try again.');
             }
@@ -1964,6 +2002,7 @@ export default {
         // Sync from global prompt if it was captured before this component mounted.
         this.deferredPrompt = window.__deferredPwaPrompt || null;
         try { this.pwaInstalledFlag = localStorage.getItem('pwa-app-installed') === '1'; } catch (e) { /* ignore */ }
+        try { this.blockedHintDismissed = localStorage.getItem('push-blocked-hint-dismissed') === '1'; } catch (e) { /* ignore */ }
         if (this.isStandalone) {
             this.markPwaInstalled();
         } else {
@@ -1997,6 +2036,20 @@ export default {
                 this.runPendingPromoAction(true);
             }
         };
+        // After the user unblocks notifications in Chrome settings and comes back,
+        // register automatically.
+        this._onPushVisibility = () => {
+            if (document.visibilityState !== 'visible') return;
+            const wasBlocked = this.notificationsBlocked;
+            this.refreshEnableNotificationsVisibility();
+            if (wasBlocked && !this.notificationsBlocked) {
+                this.showBlockedHelp = false;
+                this.customerPushRegistered = false;
+            }
+            this.registerCustomerPushIfReady(false);
+        };
+        document.addEventListener('visibilitychange', this._onPushVisibility);
+        window.addEventListener('focus', this._onPushVisibility);
         window.addEventListener('open-campaign-modal', this._onOpenCampaignModal);
         window.addEventListener('open-cashback-modal', this._onOpenCashbackModal);
         window.addEventListener('appinstalled', this._onAppInstalled);
@@ -2004,6 +2057,10 @@ export default {
         window.addEventListener('focus', this._onPromoVisibility);
     },
     beforeUnmount() {
+        if (this._onPushVisibility) {
+            document.removeEventListener('visibilitychange', this._onPushVisibility);
+            window.removeEventListener('focus', this._onPushVisibility);
+        }
         if (this._onOpenCampaignModal) {
             window.removeEventListener('open-campaign-modal', this._onOpenCampaignModal);
         }
