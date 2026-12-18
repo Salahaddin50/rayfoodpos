@@ -27,7 +27,8 @@ class NotificationController extends AdminController
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:settings', only: ['update', 'testPush', 'customerTokenStats', 'broadcastCustomers']),
+            new Middleware('permission:settings', only: ['update', 'testPush']),
+            new Middleware('permission:settings|dashboard', only: ['customerTokenStats', 'broadcastCustomers']),
         ];
     }
 
