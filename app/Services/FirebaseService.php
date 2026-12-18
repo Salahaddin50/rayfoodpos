@@ -58,6 +58,13 @@ class FirebaseService
                         ],
                         'webpush' => [
                             'headers' => ['Urgency' => 'high'],
+                            'notification' => [
+                                'title' => (string) ($data->title ?? ''),
+                                'body'  => (string) ($data->description ?? ''),
+                                'icon'  => '/images/default/firebase-logo.png',
+                                'badge' => '/images/default/firebase-logo.png',
+                                'requireInteraction' => true,
+                            ],
                             'fcm_options' => [
                                 'link' => $targetUrl,
                             ],

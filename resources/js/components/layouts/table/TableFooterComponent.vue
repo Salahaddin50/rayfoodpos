@@ -70,6 +70,20 @@
         </div>
     </footer>
 
+    <!-- Sticky prompt: phones often miss the footer link -->
+    <div
+        v-if="isOnlineOrder && isPwaInstalled && showEnableNotifications"
+        class="fixed bottom-0 inset-x-0 z-[90] px-3 pb-3 safe-area-bottom"
+    >
+        <button
+            type="button"
+            class="w-full max-w-lg mx-auto flex items-center justify-center gap-2 rounded-xl bg-primary text-white text-sm font-semibold py-3 px-4 shadow-lg"
+            @click.prevent="enableCustomerNotifications"
+        >
+            {{ $t('button.enable_notifications') }}
+        </button>
+    </div>
+
     <!-- Track Order Modal -->
     <div ref="trackOrderModal" id="track-order-modal" class="modal ff-modal">
         <div class="modal-dialog max-w-[500px] relative">
@@ -909,6 +923,10 @@ export default {
         },
         enableCustomerNotifications: async function () {
             // Must be called from a user tap so browsers allow the permission prompt.
+            if (this.isIOSDevice() && !this.isStandalone) {
+                alert(this.$t('message.notifications_open_installed_app') || 'Open the app from your home screen, then tap Enable notifications.');
+                return;
+            }
             const ok = await this.registerCustomerPushIfReady(true);
             if (ok) {
                 alert(this.$t('message.notifications_enabled') || 'Notifications enabled. You can receive offers now.');
@@ -918,15 +936,49 @@ export default {
                 alert(this.$t('message.notifications_enable_failed') || 'Could not enable notifications. Open the installed app and try again.');
             }
         },
+        ensureCustomerPushSettings: async function () {
+            if (this.isCustomerPushConfigured()) return true;
+            try {
+                await this.$store.dispatch('frontendSetting/lists');
+            } catch (e) { /* ignore */ }
+            return this.isCustomerPushConfigured();
+        },
+        getCustomerPushServiceWorker: async function () {
+            // Use the controlling PWA SW (/sw.js). A separate FCM-only SW often fails on phones (esp. iOS).
+            let registration = await navigator.serviceWorker.getRegistration('/');
+            if (!registration) {
+                registration = await navigator.serviceWorker.register('/sw.js');
+            }
+            if (!registration.active) {
+                await new Promise((resolve) => {
+                    const sw = registration.installing || registration.waiting;
+                    if (!sw) return resolve();
+                    const done = () => resolve();
+                    sw.addEventListener('statechange', () => {
+                        if (sw.state === 'activated' || sw.state === 'redundant') done();
+                    });
+                    setTimeout(done, 10000);
+                });
+            }
+            return navigator.serviceWorker.ready;
+        },
         registerCustomerPushIfReady: async function (forcePermission = false) {
             if (!this.isOnlineOrder || !this.isPwaInstalled) return false;
             if (this.customerPushRegistering) return false;
+            // iOS only allows web push inside the installed home-screen app.
+            if (this.isIOSDevice() && !this.isStandalone && forcePermission) {
+                this.refreshEnableNotificationsVisibility();
+                return false;
+            }
             if (this.customerPushRegistered && !forcePermission && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 this.refreshEnableNotificationsVisibility();
                 return true;
             }
             if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
-            if (!this.isCustomerPushConfigured()) {
+
+            const configured = await this.ensureCustomerPushSettings();
+            if (!configured) {
+                console.warn('Customer push: Firebase settings missing from frontend setting');
                 this.refreshEnableNotificationsVisibility();
                 return false;
             }
@@ -980,23 +1032,13 @@ export default {
 
                 const messaging = getMessaging();
                 const vapidKey = String(s.notification_fcm_public_vapid_key || '').replace(/\s+/g, '').trim();
-                const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-                    scope: '/firebase-cloud-messaging-push-scope'
-                });
-
-                // Wait briefly for activation
-                if (!registration.active) {
-                    await new Promise((resolve) => {
-                        const sw = registration.installing || registration.waiting;
-                        if (!sw) return resolve();
-                        const done = () => resolve();
-                        sw.addEventListener('statechange', () => {
-                            if (sw.state === 'activated' || sw.state === 'redundant') done();
-                        });
-                        setTimeout(done, 8000);
-                    });
+                if (!vapidKey || vapidKey.length < 50) {
+                    console.warn('Customer push: VAPID key missing or too short');
+                    this.refreshEnableNotificationsVisibility();
+                    return false;
                 }
 
+                const registration = await this.getCustomerPushServiceWorker();
                 const token = await getToken(messaging, {
                     vapidKey,
                     serviceWorkerRegistration: registration,

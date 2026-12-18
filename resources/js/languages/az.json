@@ -930,6 +930,7 @@
         "notifications_enabled": "Bildirişlər aktivdir. İndi təkliflər ala bilərsiniz.",
         "notifications_blocked": "Bildirişlər bloklanıb. Telefon ayarlarında bu tətbiq üçün icazə verin.",
         "notifications_enable_failed": "Bildirişləri aktiv etmək olmadı. Quraşdırılmış tətbiqi açıb yenidən yoxlayın.",
+        "notifications_open_installed_app": "Əvvəlcə tətbiqi ana ekrandan açın, sonra Bildirişləri aktiv et düyməsinə toxunun.",
         "only_category_orders_count": "Yalnız {category} məhsulları olan sifarişlər sayılır",
         "payment_method": "Ödəniş metodu tələb olunur.",
         "special_instructions_limit": "Xüsusi təlimatlar limiti 190 simvoldur.",

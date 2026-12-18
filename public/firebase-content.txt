@@ -15,13 +15,13 @@ messaging.onBackgroundMessage((payload) => {
         body: notificationBody,
         icon: '/images/default/firebase-logo.png',
         silent: false,
-        data: { url: payload.data?.url || '/admin/table-orders' }
+        data: { url: payload.data?.url || '/online' }
     };
     self.registration.showNotification(notificationTitle, notificationOptions);
 });
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const urlToOpen = event.notification.data?.url || '/admin/table-orders';
+    const urlToOpen = event.notification.data?.url || '/online';
     const fullUrl = new URL(urlToOpen, self.location.origin).href;
     event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
         for (let i = 0; i < clientList.length; i++) {

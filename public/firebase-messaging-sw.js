@@ -1,5 +1,5 @@
-// No Firebase SDK needed here - the main app handles FCM subscription.
-// This SW only needs to handle: push events, notification display, and notification clicks.
+// Fallback SW if the Laravel route is not hit (static file served first).
+// Prefer push handling on /sw.js for the customer PWA; this file remains for admin FCM scope.
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -9,7 +9,6 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(clients.claim());
 });
 
-// Handle push events from FCM (background notifications)
 self.addEventListener('push', (event) => {
     if (!event.data) return;
 
@@ -20,7 +19,7 @@ self.addEventListener('push', (event) => {
         payload = { notification: { title: 'New Notification', body: event.data.text() } };
     }
 
-    const notificationTitle = payload.notification?.title || payload.data?.title || 'New order';
+    const notificationTitle = payload.notification?.title || payload.data?.title || 'New Notification';
     const notificationBody = payload.notification?.body || payload.data?.body || '';
     const notificationOptions = {
         body: notificationBody,
@@ -28,7 +27,7 @@ self.addEventListener('push', (event) => {
         badge: '/images/default/firebase-logo.png',
         silent: false,
         requireInteraction: true,
-        tag: 'order-notification-' + Date.now(),
+        tag: 'push-' + Date.now(),
         data: {
             url: payload.data?.url || '/online',
             topicName: payload.data?.topicName || payload.data?.topicname
@@ -40,7 +39,6 @@ self.addEventListener('push', (event) => {
     );
 });
 
-// Show notification from page (test button + foreground notifications)
 self.addEventListener('message', (event) => {
     if (event.data?.type === 'SHOW_NOTIFICATION' && event.data.title) {
         const options = event.data.options || {};
@@ -50,7 +48,6 @@ self.addEventListener('message', (event) => {
     }
 });
 
-// Handle notification click
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 
