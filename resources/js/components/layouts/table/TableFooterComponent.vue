@@ -93,7 +93,7 @@
         <div v-for="(line, i) in pushDebug.info" :key="'i' + i" class="break-all">{{ line }}</div>
         <div class="flex flex-wrap gap-2 my-2">
             <button type="button" class="rounded-lg bg-primary text-white px-3 py-2" @click="pushDebugRefresh">Refresh</button>
-            <button type="button" class="rounded-lg bg-primary text-white px-3 py-2" @click="registerCustomerPushIfReady(true).then(pushDebugRefresh)">Re-register</button>
+            <button type="button" class="rounded-lg bg-primary text-white px-3 py-2" @click="pushDebugReregister">Re-register</button>
             <button type="button" class="rounded-lg bg-green-600 text-white px-3 py-2" @click="pushDebugLocal">1. Local test</button>
             <button type="button" class="rounded-lg bg-green-600 text-white px-3 py-2" @click="pushDebugServer">2. Server test</button>
         </div>
@@ -750,6 +750,7 @@ export default {
             customerPushRegistering: false,
             customerPushRegistered: false,
             showEnableNotifications: false,
+            customerPushLastError: '',
             pushDebug: {
                 visible: false,
                 info: [],
@@ -945,12 +946,24 @@ export default {
             }
             this.showEnableNotifications = !this.customerPushRegistered || Notification.permission !== 'granted';
         },
+        requestNotificationPermissionNow: function () {
+            // Chrome only shows the prompt while the tap is still "fresh", so this
+            // must run before any other await in the click handler.
+            if (typeof Notification === 'undefined') return Promise.resolve('unsupported');
+            if (Notification.permission !== 'default') return Promise.resolve(Notification.permission);
+            try {
+                return Promise.resolve(Notification.requestPermission()).catch(() => Notification.permission);
+            } catch (e) {
+                return Promise.resolve(Notification.permission);
+            }
+        },
         enableCustomerNotifications: async function () {
             // Must be called from a user tap so browsers allow the permission prompt.
             if (this.isIOSDevice() && !this.isStandalone) {
                 alert(this.$t('message.notifications_open_installed_app') || 'Open the app from your home screen, then tap Enable notifications.');
                 return;
             }
+            await this.requestNotificationPermissionNow();
             const ok = await this.registerCustomerPushIfReady(true);
             if (ok) {
                 alert(this.$t('message.notifications_enabled') || 'Notifications enabled. You can receive offers now.');
@@ -1036,11 +1049,15 @@ export default {
                 this.refreshEnableNotificationsVisibility();
                 return true;
             }
-            if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+                this.customerPushLastError = 'This browser has no notification / service worker support';
+                return false;
+            }
 
             const configured = await this.ensureCustomerPushSettings();
             if (!configured) {
                 console.warn('Customer push: Firebase settings missing from frontend setting');
+                this.customerPushLastError = 'Firebase settings missing in admin Notification settings';
                 this.refreshEnableNotificationsVisibility();
                 return false;
             }
@@ -1048,14 +1065,17 @@ export default {
             try {
                 const supported = await isSupported();
                 if (!supported) {
+                    this.customerPushLastError = 'Firebase messaging not supported in this browser';
                     this.refreshEnableNotificationsVisibility();
                     return false;
                 }
             } catch (e) {
+                this.customerPushLastError = 'Firebase support check failed: ' + (e?.message || e);
                 return false;
             }
 
             if (Notification.permission === 'denied') {
+                this.customerPushLastError = 'Notifications are BLOCKED for this site in Chrome settings';
                 this.refreshEnableNotificationsVisibility();
                 return false;
             }
@@ -1071,6 +1091,7 @@ export default {
                 if (Notification.permission !== 'granted') {
                     const permission = await Notification.requestPermission();
                     if (permission !== 'granted') {
+                        this.customerPushLastError = 'Permission not granted (' + permission + '). Chrome did not show or you dismissed the Allow prompt.';
                         this.refreshEnableNotificationsVisibility();
                         return false;
                     }
@@ -1097,6 +1118,7 @@ export default {
                 const vapidKey = String(s.notification_fcm_public_vapid_key || '').replace(/\s+/g, '').trim();
                 if (!vapidKey || vapidKey.length < 50) {
                     console.warn('Customer push: VAPID key missing or too short');
+                    this.customerPushLastError = 'VAPID key missing or too short in admin Notification settings';
                     this.refreshEnableNotificationsVisibility();
                     return false;
                 }
@@ -1107,6 +1129,7 @@ export default {
                     serviceWorkerRegistration: registration,
                 });
                 if (!token) {
+                    this.customerPushLastError = 'Firebase returned no token';
                     this.refreshEnableNotificationsVisibility();
                     return false;
                 }
@@ -1130,6 +1153,7 @@ export default {
                 return true;
             } catch (err) {
                 console.warn('Customer push registration failed:', err?.message || err);
+                this.customerPushLastError = 'Registration error: ' + (err?.response?.data?.message || err?.message || err);
                 this.refreshEnableNotificationsVisibility();
                 return false;
             } finally {
@@ -1157,6 +1181,15 @@ export default {
             try { token = localStorage.getItem('customer-push-token') || ''; } catch (e) { /* ignore */ }
             info.push('Saved token: ' + (token.length > 30 ? token.substring(0, 20) + '...' : 'none - tap Re-register'));
             this.pushDebug.info = info;
+        },
+        pushDebugReregister: async function () {
+            const permission = await this.requestNotificationPermissionNow();
+            this.pushDebugLog('Permission after prompt: ' + permission);
+            this.customerPushLastError = '';
+            this.customerPushRegistered = false;
+            const ok = await this.registerCustomerPushIfReady(true);
+            this.pushDebugLog(ok ? 'Registered: token saved on server.' : 'Register FAILED: ' + (this.customerPushLastError || 'unknown reason'));
+            await this.pushDebugRefresh();
         },
         pushDebugLocal: async function () {
             try {
