@@ -336,8 +336,56 @@
                                 @click.prevent="adjustCashbackBalanceAction"
                                 :disabled="adjustCashbackBalance === null || adjustCashbackBalance < 0"
                             >
-                                <span>{{ $t("message.set_order_count") || "Set" }}</span>
+                                <span>{{ $t("button.set") || "Set" }}</span>
                             </button>
+                        </div>
+                    </div>
+
+                    <div class="border border-gray-200 rounded-lg overflow-hidden">
+                        <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
+                            <h4 class="text-sm font-medium text-gray-900">
+                                {{ $t("label.cashback_activities") || "Cashback Activities" }}
+                            </h4>
+                        </div>
+                        <div class="max-h-56 overflow-y-auto">
+                            <table v-if="cashbackActivities.length" class="w-full text-xs">
+                                <thead class="bg-white sticky top-0">
+                                    <tr class="text-left text-gray-500 border-b">
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.date") || "Date" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.type") || "Type" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.amount") || "Amount" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.balance") || "Balance" }}</th>
+                                        <th class="px-3 py-2 font-medium">{{ $t("label.note") || "Note" }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="activity in cashbackActivities"
+                                        :key="activity.id"
+                                        class="border-b border-gray-100 last:border-0"
+                                    >
+                                        <td class="px-3 py-2 whitespace-nowrap text-gray-600">{{ activity.created_at }}</td>
+                                        <td class="px-3 py-2">
+                                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize">
+                                                {{ activityTypeLabel(activity.type) }}
+                                            </span>
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 font-medium whitespace-nowrap"
+                                            :class="activity.amount > 0 ? 'text-green-600' : (activity.amount < 0 ? 'text-red-600' : 'text-gray-600')"
+                                        >
+                                            {{ formatActivityAmount(activity.amount) }}
+                                        </td>
+                                        <td class="px-3 py-2 whitespace-nowrap text-gray-700">
+                                            {{ formatBalance(activity.balance_after) }}
+                                        </td>
+                                        <td class="px-3 py-2 text-gray-500">{{ activity.note || '-' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p v-else class="text-xs text-gray-500 text-center py-4 px-3">
+                                {{ $t("message.no_cashback_activities") || "No cashback activities yet." }}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -551,6 +599,7 @@ export default {
             selectedCashbackUser: null,
             adjustOrderCount: null,
             adjustCashbackBalance: null,
+            cashbackActivities: [],
         };
     },
     computed: {
@@ -950,18 +999,47 @@ export default {
                             this.selectedCashbackUser = updatedUser;
                             this.adjustCashbackBalance = updatedUser.cashback_progress?.balance || 0;
                         }
+                        return this.loadCashbackActivities();
                     }
                 });
+        },
+        loadCashbackActivities() {
+            if (!this.selectedCashbackUser?.id) {
+                this.cashbackActivities = [];
+                return Promise.resolve();
+            }
+            return this.$store.dispatch("onlineUser/cashbackActivities", {
+                id: this.selectedCashbackUser.id,
+            }).then((res) => {
+                this.cashbackActivities = res?.data?.data || [];
+            }).catch(() => {
+                this.cashbackActivities = [];
+            });
+        },
+        activityTypeLabel(type) {
+            const key = `label.cashback_activity_${type}`;
+            const translated = this.$t(key);
+            return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
+        },
+        formatActivityAmount(amount) {
+            const value = Number(amount || 0);
+            const formatted = this.formatBalance(Math.abs(value));
+            if (value > 0) return `+${formatted}`;
+            if (value < 0) return `-${formatted}`;
+            return formatted;
         },
         openCashbackStatusModal(row) {
             this.selectedCashbackUser = row;
             this.adjustCashbackBalance = row.cashback_progress?.balance || 0;
+            this.cashbackActivities = [];
             appService.modalShow(this.$refs.cashbackStatusModal);
+            this.loadCashbackActivities();
         },
         closeCashbackStatusModal() {
             appService.modalHide(this.$refs.cashbackStatusModal);
             this.selectedCashbackUser = null;
             this.adjustCashbackBalance = null;
+            this.cashbackActivities = [];
         },
         adjustCashbackBalanceAction() {
             if (!this.selectedCashbackUser || this.adjustCashbackBalance === null || this.adjustCashbackBalance < 0) {

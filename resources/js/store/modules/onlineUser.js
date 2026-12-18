@@ -100,6 +100,14 @@ export const onlineUser = {
                     .catch((err) => reject(err));
             });
         },
+        cashbackActivities: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios
+                    .get(`admin/online-users/${payload.id}/cashback-activities`)
+                    .then((res) => resolve(res))
+                    .catch((err) => reject(err));
+            });
+        },
     },
     mutations: {
         lists: function (state, payload) {

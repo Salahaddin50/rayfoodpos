@@ -396,6 +396,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
     Route::prefix('cashback')->name('cashback.')->group(function () {
         Route::get('/', [CashbackController::class, 'index']);
         Route::get('/show/{cashback}', [CashbackController::class, 'show']);
+        Route::get('/{cashback}/activities', [CashbackController::class, 'activities']);
         Route::post('/', [CashbackController::class, 'store']);
         Route::match(['post', 'put', 'patch'], '/{cashback}', [CashbackController::class, 'update']);
         Route::delete('/{cashback}', [CashbackController::class, 'destroy']);
@@ -544,6 +545,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::delete('/{onlineUser}', [OnlineUserController::class, 'destroy']);
         Route::post('/{onlineUser}/campaign-progress', [OnlineUserController::class, 'updateCampaignProgress']);
         Route::post('/{onlineUser}/cashback-status', [OnlineUserController::class, 'updateCashbackStatus']);
+        Route::get('/{onlineUser}/cashback-activities', [OnlineUserController::class, 'cashbackActivities']);
     });
 
     Route::prefix('drivers')->name('drivers.')->group(function () {

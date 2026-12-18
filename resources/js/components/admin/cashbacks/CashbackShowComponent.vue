@@ -46,6 +46,56 @@
                 </div>
             </div>
         </div>
+
+        <div class="mt-6 border border-gray-200 rounded-lg overflow-hidden bg-white">
+            <div class="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                <h4 class="text-sm font-medium text-gray-900">
+                    {{ $t('label.cashback_activities') || 'Cashback Activities' }}
+                </h4>
+            </div>
+            <div class="overflow-x-auto max-h-[420px]">
+                <table v-if="activities.length" class="w-full text-sm">
+                    <thead class="bg-white sticky top-0">
+                        <tr class="text-left text-gray-500 border-b">
+                            <th class="px-4 py-2 font-medium">{{ $t('label.date') || 'Date' }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.whatsapp_number') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.type') || 'Type' }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.amount') || 'Amount' }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.balance') || 'Balance' }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.note') || 'Note' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="activity in activities"
+                            :key="activity.id"
+                            class="border-b border-gray-100 last:border-0"
+                        >
+                            <td class="px-4 py-2 whitespace-nowrap text-gray-600">{{ activity.created_at }}</td>
+                            <td class="px-4 py-2 whitespace-nowrap text-gray-700">{{ activity.whatsapp || '-' }}</td>
+                            <td class="px-4 py-2">
+                                <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize text-xs">
+                                    {{ activityTypeLabel(activity.type) }}
+                                </span>
+                            </td>
+                            <td
+                                class="px-4 py-2 font-medium whitespace-nowrap"
+                                :class="activity.amount > 0 ? 'text-green-600' : (activity.amount < 0 ? 'text-red-600' : 'text-gray-600')"
+                            >
+                                {{ formatActivityAmount(activity.amount) }}
+                            </td>
+                            <td class="px-4 py-2 whitespace-nowrap text-gray-700">
+                                {{ Number(activity.balance_after || 0).toFixed(2) }}
+                            </td>
+                            <td class="px-4 py-2 text-gray-500">{{ activity.note || '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p v-else class="text-sm text-gray-500 text-center py-6 px-4">
+                    {{ $t('message.no_cashback_activities') || 'No cashback activities yet.' }}
+                </p>
+            </div>
+        </div>
     </div>
 </template>
 <script>
@@ -64,6 +114,7 @@ export default {
             loading: {
                 isActive: false,
             },
+            activities: [],
             enums: {
                 statusEnum: statusEnum,
                 statusEnumArray: {
@@ -85,16 +136,39 @@ export default {
         statusClass: function (status) {
             return appService.statusClass(status);
         },
+        activityTypeLabel(type) {
+            const key = `label.cashback_activity_${type}`;
+            const translated = this.$t(key);
+            return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
+        },
+        formatActivityAmount(amount) {
+            const value = Number(amount || 0);
+            const formatted = Math.abs(value).toFixed(2);
+            if (value > 0) return `+${formatted}`;
+            if (value < 0) return `-${formatted}`;
+            return formatted;
+        },
+        loadActivities: function () {
+            return this.$store
+                .dispatch("cashback/activities", this.$route.params.id)
+                .then((res) => {
+                    this.activities = res?.data?.data || [];
+                })
+                .catch(() => {
+                    this.activities = [];
+                });
+        },
         show: function () {
             this.loading.isActive = true;
             this.$store
                 .dispatch("cashback/show", this.$route.params.id)
-                .then((res) => {
+                .then(() => this.loadActivities())
+                .then(() => {
                     this.loading.isActive = false;
                 })
                 .catch((err) => {
                     this.loading.isActive = false;
-                    alertService.error(err.response.data.message);
+                    alertService.error(err.response?.data?.message || err.message);
                 });
         },
     },

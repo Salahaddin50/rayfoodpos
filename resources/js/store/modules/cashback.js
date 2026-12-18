@@ -92,6 +92,15 @@ export const cashback = {
                 });
             });
         },
+        activities: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios.get(`admin/cashback/${payload}/activities`).then((res) => {
+                    resolve(res);
+                }).catch((err) => {
+                    reject(err);
+                });
+            });
+        },
         reset: function (context) {
             context.commit('reset');
         },

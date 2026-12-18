@@ -33,4 +33,9 @@ class Cashback extends Model
     {
         return $this->hasMany(OnlineUser::class, 'cashback_id', 'id');
     }
+
+    public function activities(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CashbackActivity::class, 'cashback_id', 'id')->orderByDesc('id');
+    }
 }

@@ -9,6 +9,7 @@ use App\Http\Resources\OnlineUserResource;
 use App\Exports\OnlineUserExport;
 use App\Exports\OnlineUserSampleExport;
 use App\Imports\OnlineUserImport;
+use App\Models\CashbackActivity;
 use App\Models\OnlineUser;
 use App\Services\OnlineUserService;
 use App\Support\WhatsAppNormalizer;
@@ -31,7 +32,7 @@ class OnlineUserController extends Controller implements HasMiddleware
     {
         return [
             // Only admins can access this section (per requirement).
-            new Middleware('permission:online_users', only: ['index', 'export', 'downloadSample', 'import']),
+            new Middleware('permission:online_users', only: ['index', 'export', 'downloadSample', 'import', 'cashbackActivities']),
             new Middleware('permission:online_users_create', only: ['store']),
             new Middleware('permission:online_users_edit', only: ['update']),
             new Middleware('permission:online_users_delete', only: ['destroy']),
@@ -110,6 +111,19 @@ class OnlineUserController extends Controller implements HasMiddleware
                 'cashback_joined_at' => $cashbackId ? now() : null,
                 'cashback_status'    => $cashbackId ? \App\Enums\Status::ACTIVE : null,
             ]);
+
+            if ($cashbackId) {
+                CashbackActivity::log(
+                    $onlineUser,
+                    CashbackActivity::TYPE_JOIN,
+                    0,
+                    0,
+                    CashbackActivity::SOURCE_ADMIN,
+                    'Enrolled by admin',
+                    (int) $cashbackId
+                );
+            }
+
             return new OnlineUserResource($onlineUser->load(['campaign', 'cashback']));
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
@@ -136,6 +150,8 @@ class OnlineUserController extends Controller implements HasMiddleware
             }
 
             $cashbackId = $data['cashback_id'] ?? null;
+            $previousCashbackId = $onlineUser->cashback_id;
+            $balanceBefore = (float) ($onlineUser->cashback_balance ?? 0);
             $payload = [
                 'whatsapp'    => $whatsapp,
                 'location'    => $data['location'] ?? null,
@@ -156,7 +172,31 @@ class OnlineUserController extends Controller implements HasMiddleware
             }
 
             $onlineUser->update($payload);
-            return new OnlineUserResource($onlineUser->fresh()->load(['campaign', 'cashback']));
+            $onlineUser = $onlineUser->fresh()->load(['campaign', 'cashback']);
+
+            if (!$cashbackId && $previousCashbackId) {
+                CashbackActivity::log(
+                    $onlineUser,
+                    CashbackActivity::TYPE_REMOVE,
+                    $balanceBefore,
+                    0,
+                    CashbackActivity::SOURCE_ADMIN,
+                    'Removed by admin',
+                    (int) $previousCashbackId
+                );
+            } elseif ($cashbackId && (int) $previousCashbackId !== (int) $cashbackId) {
+                CashbackActivity::log(
+                    $onlineUser,
+                    CashbackActivity::TYPE_JOIN,
+                    $balanceBefore,
+                    (float) ($onlineUser->cashback_balance ?? 0),
+                    CashbackActivity::SOURCE_ADMIN,
+                    $previousCashbackId ? 'Switched cashback program by admin' : 'Enrolled by admin',
+                    (int) $cashbackId
+                );
+            }
+
+            return new OnlineUserResource($onlineUser);
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }
@@ -407,6 +447,8 @@ class OnlineUserController extends Controller implements HasMiddleware
             ]);
 
             $action = $request->input('action');
+            $balanceBefore = (float) ($onlineUser->cashback_balance ?? 0);
+            $cashbackId = $onlineUser->cashback_id ? (int) $onlineUser->cashback_id : null;
 
             switch ($action) {
                 case 'reset':
@@ -418,6 +460,15 @@ class OnlineUserController extends Controller implements HasMiddleware
                         'cashback_joined_at' => now(),
                         'cashback_status'    => \App\Enums\Status::ACTIVE,
                     ]);
+                    CashbackActivity::log(
+                        $onlineUser->fresh(),
+                        CashbackActivity::TYPE_RESET,
+                        $balanceBefore,
+                        0,
+                        CashbackActivity::SOURCE_ADMIN,
+                        'Balance reset by admin',
+                        $cashbackId
+                    );
                     return response([
                         'status'  => true,
                         'message' => 'Cashback balance reset successfully.',
@@ -427,10 +478,19 @@ class OnlineUserController extends Controller implements HasMiddleware
                     if (!$onlineUser->cashback_id) {
                         return response(['status' => false, 'message' => 'User is not enrolled in a cashback'], 422);
                     }
-                    $balance = $request->input('balance', 0);
+                    $balance = (float) $request->input('balance', 0);
                     $onlineUser->update([
                         'cashback_balance' => $balance,
                     ]);
+                    CashbackActivity::log(
+                        $onlineUser->fresh(),
+                        CashbackActivity::TYPE_ADJUST,
+                        $balanceBefore,
+                        $balance,
+                        CashbackActivity::SOURCE_ADMIN,
+                        'Balance set by admin',
+                        $cashbackId
+                    );
                     return response([
                         'status'  => true,
                         'message' => "Cashback balance set to {$balance}.",
@@ -446,6 +506,15 @@ class OnlineUserController extends Controller implements HasMiddleware
                     $onlineUser->update([
                         'cashback_status' => \App\Enums\Status::ACTIVE,
                     ]);
+                    CashbackActivity::log(
+                        $onlineUser->fresh(),
+                        CashbackActivity::TYPE_ACTIVATE,
+                        $balanceBefore,
+                        $balanceBefore,
+                        CashbackActivity::SOURCE_ADMIN,
+                        'Activated by admin',
+                        $cashbackId
+                    );
                     return response([
                         'status'  => true,
                         'message' => 'Cashback activated successfully.',
@@ -458,6 +527,15 @@ class OnlineUserController extends Controller implements HasMiddleware
                     $onlineUser->update([
                         'cashback_status' => \App\Enums\Status::INACTIVE,
                     ]);
+                    CashbackActivity::log(
+                        $onlineUser->fresh(),
+                        CashbackActivity::TYPE_DEACTIVATE,
+                        $balanceBefore,
+                        $balanceBefore,
+                        CashbackActivity::SOURCE_ADMIN,
+                        'Deactivated by admin',
+                        $cashbackId
+                    );
                     return response([
                         'status'  => true,
                         'message' => 'Cashback deactivated successfully.',
@@ -470,6 +548,15 @@ class OnlineUserController extends Controller implements HasMiddleware
                         'cashback_joined_at' => null,
                         'cashback_status'    => null,
                     ]);
+                    CashbackActivity::log(
+                        $onlineUser->fresh(),
+                        CashbackActivity::TYPE_REMOVE,
+                        $balanceBefore,
+                        0,
+                        CashbackActivity::SOURCE_ADMIN,
+                        'Removed by admin',
+                        $cashbackId
+                    );
                     return response([
                         'status'  => true,
                         'message' => 'Cashback removed from user successfully.',
@@ -478,6 +565,26 @@ class OnlineUserController extends Controller implements HasMiddleware
                 default:
                     return response(['status' => false, 'message' => 'Invalid action'], 422);
             }
+        } catch (\Throwable $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function cashbackActivities(OnlineUser $onlineUser)
+    {
+        try {
+            $activities = CashbackActivity::with(['cashback', 'onlineUser'])
+                ->where('online_user_id', $onlineUser->id)
+                ->orderByDesc('id')
+                ->limit(100)
+                ->get()
+                ->map(fn (CashbackActivity $activity) => $activity->toListArray())
+                ->values();
+
+            return response([
+                'status' => true,
+                'data'   => $activities,
+            ]);
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

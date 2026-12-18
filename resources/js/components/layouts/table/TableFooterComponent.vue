@@ -596,6 +596,50 @@
                 <p v-if="cashbackProgress.cashback_joined_at" class="text-xs text-gray-500 text-center">
                     {{ $t('label.joined_at') }}: {{ cashbackProgress.cashback_joined_at }}
                 </p>
+
+                <div class="border border-gray-200 rounded-lg overflow-hidden text-left">
+                    <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
+                        <h5 class="text-xs font-semibold text-gray-800">
+                            {{ $t('label.cashback_activities') }}
+                        </h5>
+                    </div>
+                    <div class="max-h-44 overflow-y-auto">
+                        <div
+                            v-if="(cashbackProgress.activities || []).length"
+                            class="divide-y divide-gray-100"
+                        >
+                            <div
+                                v-for="activity in cashbackProgress.activities"
+                                :key="activity.id"
+                                class="px-3 py-2 flex items-start justify-between gap-2"
+                            >
+                                <div class="min-w-0">
+                                    <p class="text-xs font-medium text-gray-800 capitalize">
+                                        {{ cashbackActivityTypeLabel(activity.type) }}
+                                    </p>
+                                    <p class="text-[11px] text-gray-500 mt-0.5">
+                                        {{ activity.created_at }}
+                                        <span v-if="activity.note"> · {{ activity.note }}</span>
+                                    </p>
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <p
+                                        class="text-xs font-semibold"
+                                        :class="activity.amount > 0 ? 'text-green-600' : (activity.amount < 0 ? 'text-red-600' : 'text-gray-600')"
+                                    >
+                                        {{ formatCashbackActivityAmount(activity.amount) }}
+                                    </p>
+                                    <p class="text-[11px] text-gray-500">
+                                        {{ formatCashbackBalance(activity.balance_after) }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">
+                            {{ $t('message.no_cashback_activities') }}
+                        </p>
+                    </div>
+                </div>
             </div>
 
             <button
@@ -1314,6 +1358,18 @@ export default {
         },
         formatCashbackBalance: function (value) {
             return Number(value || 0).toFixed(2);
+        },
+        formatCashbackActivityAmount: function (amount) {
+            const value = Number(amount || 0);
+            const formatted = this.formatCashbackBalance(Math.abs(value));
+            if (value > 0) return `+${formatted}`;
+            if (value < 0) return `-${formatted}`;
+            return formatted;
+        },
+        cashbackActivityTypeLabel: function (type) {
+            const key = `label.cashback_activity_${type}`;
+            const translated = this.$t(key);
+            return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
         },
         loadCashbacks: function () {
             this.cashbackLoading.isActive = true;

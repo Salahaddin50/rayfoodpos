@@ -48,6 +48,11 @@ class OnlineUser extends Model
         return $this->belongsTo(Cashback::class, 'cashback_id', 'id');
     }
 
+    public function cashbackActivities(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CashbackActivity::class, 'online_user_id', 'id')->orderByDesc('id');
+    }
+
     protected static function boot(): void
     {
         parent::boot();

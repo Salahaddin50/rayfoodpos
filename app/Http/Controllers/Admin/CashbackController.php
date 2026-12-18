@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use Exception;
 use App\Models\Cashback;
+use App\Models\CashbackActivity;
 use App\Services\CashbackService;
 use App\Http\Requests\CashbackRequest;
 use App\Http\Requests\PaginateRequest;
@@ -27,7 +28,7 @@ class CashbackController extends AdminController
             new Middleware('permission:cashbacks_create', only: ['store']),
             new Middleware('permission:cashbacks_edit', only: ['update']),
             new Middleware('permission:cashbacks_delete', only: ['destroy']),
-            new Middleware('permission:cashbacks_show', only: ['show']),
+            new Middleware('permission:cashbacks_show', only: ['show', 'activities']),
         ];
     }
 
@@ -72,6 +73,26 @@ class CashbackController extends AdminController
         try {
             $this->cashbackService->destroy($cashback);
             return response('', 202);
+        } catch (Exception $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function activities(Cashback $cashback)
+    {
+        try {
+            $activities = CashbackActivity::with(['cashback', 'onlineUser'])
+                ->where('cashback_id', $cashback->id)
+                ->orderByDesc('id')
+                ->limit(100)
+                ->get()
+                ->map(fn (CashbackActivity $activity) => $activity->toListArray())
+                ->values();
+
+            return response([
+                'status' => true,
+                'data'   => $activities,
+            ]);
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }
