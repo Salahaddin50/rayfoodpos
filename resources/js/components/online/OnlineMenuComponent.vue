@@ -1,28 +1,9 @@
 <template>
-    <section class="mb-24 md:mb-16 mt-4 pb-4">
+    <section class="mb-24 md:mb-16 mt-5 pb-4">
         <div class="container">
             <LoadingComponent :props="loading" />
 
-            <!-- Branch Selector -->
-            <div class="mb-6 bg-white rounded-2xl shadow-xs p-4">
-                <label class="block text-sm font-medium text-gray-700 mb-2">
-                    <i class="lab lab-location-marker text-primary"></i>
-                    {{ $t('label.select_branch') }}
-                </label>
-                <select v-model="selectedBranchId" @change="onBranchChange"
-                    class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition">
-                    <option :value="null" disabled>{{ $t('message.select_branch_to_order') }}</option>
-                    <option v-for="branch in branches" :key="branch.id" :value="branch.id">
-                        {{ branch.name }} - {{ branch.address }}
-                    </option>
-                </select>
-                <p v-if="!selectedBranchId" class="mt-2 text-xs text-amber-600">
-                    <i class="lab lab-information-circle"></i>
-                    {{ $t('message.please_select_branch_to_add_items') }}
-                </p>
-            </div>
-
-            <div class="swiper mb-7 menu-swiper" v-if="categories.length > 1">
+            <div class="swiper mb-7 menu-swiper relative z-0" v-if="categories.length > 1">
                 <Swiper :speed="1000" slidesPerView="auto" :spaceBetween="16" class="menu-slides" dir="ltr">
                     <SwiperSlide class="!w-fit relative" v-for="(category, index) in categories" :key="category"
                         :class="category.id === itemProps.search.item_category_id || (category.id === 0 && itemProps.search.item_category_id === '') ? 'pos-group' : ''">
@@ -284,6 +265,16 @@ export default {
                 return Number(a.id) - Number(b.id);
             });
         },
+    },
+    watch: {
+        '$route.params.branchId'(branchId) {
+            const id = branchId ? parseInt(branchId) : null;
+            if (!id || id === this.selectedBranchId) return;
+            this.selectedBranchId = id;
+            this.itemProps.search.branch_id = id;
+            this.$store.dispatch('tableCart/initOnlineBranch', id).catch(() => {});
+            this.itemList(true);
+        }
     },
     mounted() {
         // Never block the whole page with a fullscreen loader.

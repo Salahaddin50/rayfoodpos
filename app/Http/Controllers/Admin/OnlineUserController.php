@@ -45,7 +45,7 @@ class OnlineUserController extends Controller implements HasMiddleware
             $this->onlineUserService->ensureSyncedForCurrentBranch();
 
             return OnlineUserResource::collection(
-                OnlineUser::with('campaign')
+                OnlineUser::with(['campaign', 'cashback'])
                     ->orderByDesc('last_order_at')
                     ->get()
             );
@@ -99,13 +99,18 @@ class OnlineUserController extends Controller implements HasMiddleware
                 return response(['status' => false, 'message' => 'WhatsApp number already exists'], 422);
             }
 
+            $cashbackId = $data['cashback_id'] ?? null;
             $onlineUser = OnlineUser::create([
-                'branch_id'   => $branchId,
-                'whatsapp'    => $whatsapp,
-                'location'    => $data['location'] ?? null,
-                'campaign_id' => $data['campaign_id'] ?? null,
+                'branch_id'          => $branchId,
+                'whatsapp'           => $whatsapp,
+                'location'           => $data['location'] ?? null,
+                'campaign_id'        => $data['campaign_id'] ?? null,
+                'cashback_id'        => $cashbackId,
+                'cashback_balance'   => 0,
+                'cashback_joined_at' => $cashbackId ? now() : null,
+                'cashback_status'    => $cashbackId ? \App\Enums\Status::ACTIVE : null,
             ]);
-            return new OnlineUserResource($onlineUser->load('campaign'));
+            return new OnlineUserResource($onlineUser->load(['campaign', 'cashback']));
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }
@@ -130,12 +135,28 @@ class OnlineUserController extends Controller implements HasMiddleware
                 return response(['status' => false, 'message' => 'WhatsApp number already exists'], 422);
             }
 
-            $onlineUser->update([
+            $cashbackId = $data['cashback_id'] ?? null;
+            $payload = [
                 'whatsapp'    => $whatsapp,
                 'location'    => $data['location'] ?? null,
                 'campaign_id' => $data['campaign_id'] ?? null,
-            ]);
-            return new OnlineUserResource($onlineUser->fresh()->load('campaign'));
+                'cashback_id' => $cashbackId,
+            ];
+
+            if (!$cashbackId) {
+                $payload['cashback_balance'] = 0;
+                $payload['cashback_joined_at'] = null;
+                $payload['cashback_status'] = null;
+            } elseif ((int) $onlineUser->cashback_id !== (int) $cashbackId) {
+                $payload['cashback_joined_at'] = now();
+                $payload['cashback_status'] = \App\Enums\Status::ACTIVE;
+                if ($onlineUser->cashback_id === null) {
+                    $payload['cashback_balance'] = 0;
+                }
+            }
+
+            $onlineUser->update($payload);
+            return new OnlineUserResource($onlineUser->fresh()->load(['campaign', 'cashback']));
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }
@@ -364,6 +385,95 @@ class OnlineUserController extends Controller implements HasMiddleware
                         ]);
                         return response(['status' => false, 'message' => 'Failed to mark campaign as completed: ' . $e->getMessage()], 422);
                     }
+
+                default:
+                    return response(['status' => false, 'message' => 'Invalid action'], 422);
+            }
+        } catch (\Throwable $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Update cashback enrollment for an online user
+     * Allows admin to adjust balance, toggle status, or remove cashback
+     */
+    public function updateCashbackStatus(Request $request, OnlineUser $onlineUser)
+    {
+        try {
+            $request->validate([
+                'action'  => 'required|in:reset,adjust,remove,activate,deactivate',
+                'balance' => 'nullable|numeric|min:0',
+            ]);
+
+            $action = $request->input('action');
+
+            switch ($action) {
+                case 'reset':
+                    if (!$onlineUser->cashback_id) {
+                        return response(['status' => false, 'message' => 'User is not enrolled in a cashback'], 422);
+                    }
+                    $onlineUser->update([
+                        'cashback_balance'   => 0,
+                        'cashback_joined_at' => now(),
+                        'cashback_status'    => \App\Enums\Status::ACTIVE,
+                    ]);
+                    return response([
+                        'status'  => true,
+                        'message' => 'Cashback balance reset successfully.',
+                    ]);
+
+                case 'adjust':
+                    if (!$onlineUser->cashback_id) {
+                        return response(['status' => false, 'message' => 'User is not enrolled in a cashback'], 422);
+                    }
+                    $balance = $request->input('balance', 0);
+                    $onlineUser->update([
+                        'cashback_balance' => $balance,
+                    ]);
+                    return response([
+                        'status'  => true,
+                        'message' => "Cashback balance set to {$balance}.",
+                        'data'    => [
+                            'cashback_balance' => (float) $onlineUser->fresh()->cashback_balance,
+                        ],
+                    ]);
+
+                case 'activate':
+                    if (!$onlineUser->cashback_id) {
+                        return response(['status' => false, 'message' => 'User is not enrolled in a cashback'], 422);
+                    }
+                    $onlineUser->update([
+                        'cashback_status' => \App\Enums\Status::ACTIVE,
+                    ]);
+                    return response([
+                        'status'  => true,
+                        'message' => 'Cashback activated successfully.',
+                    ]);
+
+                case 'deactivate':
+                    if (!$onlineUser->cashback_id) {
+                        return response(['status' => false, 'message' => 'User is not enrolled in a cashback'], 422);
+                    }
+                    $onlineUser->update([
+                        'cashback_status' => \App\Enums\Status::INACTIVE,
+                    ]);
+                    return response([
+                        'status'  => true,
+                        'message' => 'Cashback deactivated successfully.',
+                    ]);
+
+                case 'remove':
+                    $onlineUser->update([
+                        'cashback_id'        => null,
+                        'cashback_balance'   => 0,
+                        'cashback_joined_at' => null,
+                        'cashback_status'    => null,
+                    ]);
+                    return response([
+                        'status'  => true,
+                        'message' => 'Cashback removed from user successfully.',
+                    ]);
 
                 default:
                     return response(['status' => false, 'message' => 'Invalid action'], 422);

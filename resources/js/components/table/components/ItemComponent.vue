@@ -128,29 +128,7 @@
                             class="fa-solid fa-plus text-[10px] w-[18px] h-[18px] leading4 text-center rounded-full border transition text-primary border-primary hover:bg-primary hover:text-white indec-plus"></button>
                     </div>
                 </div>
-                <div class="mb-4" v-if="item.itemAttributes.length > 1">
-                    <div class="row">
-                        <div v-for="itemAttribute in item.itemAttributes" class="col-12 sm:col-6">
-                            <label class="text-sm leading-6 block font-medium capitalize mb-1.5 text-heading">
-                                {{ itemAttribute.name }}
-                            </label>
-                            <div class="relative">
-                                <i
-                                    class="lab lab-arrow-down text-sm absolute top-1/2 ltr:right-2.5 rtl:left-2.5  -translate-y-1/2 lab-font-size-16"></i>
-                                <select
-                                    @change.prevent="changeVariationAdjust(itemAttribute.id, temp.item_variations.variations[itemAttribute.id])"
-                                    v-model="temp.item_variations.variations[itemAttribute.id]"
-                                    class="text-xs capitalize rounded-lg h-10 w-full py-1.5 px-2.5 appearance-none transition border border-[#EFF0F6] text-heading hover:border-primary/30">
-                                    <option :value="variation.id" v-for="variation in item.variations[itemAttribute.id]"
-                                        :key="variation">{{ variation.name }} +{{ variation.currency_price }}
-                                    </option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mb-4" v-else-if="item.itemAttributes.length > 0">
+                <div class="mb-4" v-if="item.itemAttributes.length > 0">
                     <h3 class="text-sm leading-6 font-medium capitalize mb-2 text-heading">
                         {{ item.itemAttributes[0].name }}
                     </h3>
@@ -182,6 +160,28 @@
                                     </label>
                                 </SwiperSlide>
                             </Swiper>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4" v-if="item.itemAttributes.length > 1">
+                    <div class="row">
+                        <div v-for="itemAttribute in item.itemAttributes.slice(1)" :key="itemAttribute.id" class="col-12 sm:col-6">
+                            <label class="text-sm leading-6 block font-medium capitalize mb-1.5 text-heading">
+                                {{ itemAttribute.name }}
+                            </label>
+                            <div class="relative">
+                                <i
+                                    class="lab lab-arrow-down text-sm absolute top-1/2 ltr:right-2.5 rtl:left-2.5  -translate-y-1/2 lab-font-size-16"></i>
+                                <select
+                                    @change.prevent="changeVariationAdjust(itemAttribute.id, temp.item_variations.variations[itemAttribute.id])"
+                                    v-model="temp.item_variations.variations[itemAttribute.id]"
+                                    class="text-xs capitalize rounded-lg h-10 w-full py-1.5 px-2.5 appearance-none transition border border-[#EFF0F6] text-heading hover:border-primary/30">
+                                    <option :value="variation.id" v-for="variation in item.variations[itemAttribute.id]"
+                                        :key="variation">{{ variation.name }} +{{ variation.currency_price }}
+                                    </option>
+                                </select>
+                            </div>
                         </div>
                     </div>
                 </div>

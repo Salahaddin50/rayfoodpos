@@ -4,10 +4,26 @@
     <header class="shadow-xs bg-white ff-header" ref="ffHeader">
         <div class="container flex flex-col lg:flex-row items-center justify-between">
             <div class="w-full flex items-center justify-between gap-3 xl:gap-8 lg:justify-start lg:w-fit">
-                <router-link :to="homeRoute"
-                    class="flex-shrink-0">
-                    <img class="w-28 sm:w-40" :src="setting.theme_logo" alt="logo">
-                </router-link>
+                <div class="flex flex-col items-start gap-1 min-w-0">
+                    <router-link :to="homeRoute"
+                        class="flex-shrink-0">
+                        <img class="w-28 sm:w-40" :src="setting.theme_logo" alt="logo">
+                    </router-link>
+
+                    <!-- Compact online branch picker under logo -->
+                    <button
+                        v-if="isOnlineOrder"
+                        type="button"
+                        @click.prevent="openBranchModal"
+                        class="online-branch-trigger flex items-center gap-1.5 max-w-[220px] sm:max-w-[280px] rounded-full pl-2 pr-2.5 py-1 text-left transition bg-[#F7F7FC] hover:bg-[#EFF0F6]"
+                    >
+                        <i class="fa-solid fa-location-dot text-[11px] text-primary flex-shrink-0"></i>
+                        <span class="text-[11px] sm:text-xs font-medium text-heading truncate">
+                            {{ selectedBranchLabel }}
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-[9px] text-paragraph flex-shrink-0"></i>
+                    </button>
+                </div>
 
                 <!-- This code for mobile device -->
                 <div class="flex items-center gap-2 lg:hidden">
@@ -39,9 +55,9 @@
                 </div>
             </div>
 
-            <div class="flex flex-col items-center justify-end gap-3 w-full mt-4 lg:flex-row lg:w-fit lg:mt-0">
+            <div class="flex flex-col items-center justify-end gap-3 w-full mt-3 lg:flex-row lg:w-fit lg:mt-0">
                 <form @submit.prevent="search"
-                    class="header-search-group group flex items-center justify-center border border-solid gap-2 px-2 w-full lg:w-52 h-8 rounded-3xl transition border-[#EFF0F6] bg-[#EFF0F6] focus-within:bg-white focus-within:border-primary">
+                    class="header-search-group group flex items-center justify-center border border-solid gap-2 px-2 w-full lg:w-52 h-8 rounded-3xl transition border-[#EFF0F6] bg-[#EFF0F6] focus-within:bg-white focus-within:border-primary relative z-10">
                     <button type="submit" class="header-search-submit">
                         <i class="lab lab-search-normal"></i>
                     </button>
@@ -103,6 +119,48 @@
             </div>
         </div>
     </header>
+
+    <!-- Online branch selection modal -->
+    <div
+        v-if="isOnlineOrder && branchModalOpen"
+        class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center"
+    >
+        <div class="absolute inset-0 bg-black/40" @click="closeBranchModal"></div>
+        <div class="relative w-full sm:max-w-md mx-0 sm:mx-4 rounded-t-2xl sm:rounded-2xl bg-white shadow-xl max-h-[80vh] flex flex-col">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-[#EFF0F6]">
+                <h3 class="text-sm font-semibold text-heading">{{ $t('label.select_branch') }}</h3>
+                <button type="button" class="w-8 h-8 rounded-full hover:bg-[#F7F7FC] transition" @click="closeBranchModal">
+                    <i class="fa-solid fa-xmark text-paragraph"></i>
+                </button>
+            </div>
+            <div class="overflow-y-auto p-3 space-y-2">
+                <button
+                    v-for="branch in branches"
+                    :key="branch.id"
+                    type="button"
+                    @click="selectBranch(branch.id)"
+                    class="w-full text-left rounded-xl border px-3 py-3 transition"
+                    :class="Number(branch.id) === Number(selectedBranchId)
+                        ? 'border-primary bg-primary/5'
+                        : 'border-[#EFF0F6] hover:border-primary/40 hover:bg-[#F7F7FC]'"
+                >
+                    <div class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-store text-sm mt-0.5"
+                           :class="Number(branch.id) === Number(selectedBranchId) ? 'text-primary' : 'text-paragraph'"></i>
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-heading truncate">{{ branch.name }}</div>
+                            <div v-if="branch.address" class="text-xs text-paragraph mt-0.5 leading-4">{{ branch.address }}</div>
+                        </div>
+                        <i v-if="Number(branch.id) === Number(selectedBranchId)"
+                           class="fa-solid fa-check text-primary text-sm ml-auto mt-0.5"></i>
+                    </div>
+                </button>
+                <div v-if="!branches.length" class="text-center text-sm text-paragraph py-8">
+                    {{ $t('message.no_data_available') }}
+                </div>
+            </div>
+        </div>
+    </div>
 </template>
 
 <script>
@@ -120,6 +178,7 @@ export default {
                 isActive: false,
             },
             searchItem: "",
+            branchModalOpen: false,
             enums: {
                 activityEnum: activityEnum,
             },
@@ -128,6 +187,14 @@ export default {
                 order_column: "id",
                 order_type: "asc",
                 status: statusEnum.ACTIVE
+            },
+            branchProps: {
+                search: {
+                    paginate: 0,
+                    order_column: "id",
+                    order_type: "asc",
+                    status: statusEnum.ACTIVE
+                }
             }
         }
     },
@@ -147,6 +214,20 @@ export default {
         table: function () {
             return this.$store.getters['tableCart/table'];
         },
+        branches: function () {
+            return this.$store.getters['frontendBranch/lists'] || [];
+        },
+        selectedBranchId: function () {
+            return this.$route.params.branchId ? parseInt(this.$route.params.branchId) : null;
+        },
+        selectedBranch: function () {
+            if (!this.selectedBranchId || !this.branches.length) return null;
+            return this.branches.find((b) => Number(b.id) === Number(this.selectedBranchId)) || null;
+        },
+        selectedBranchLabel: function () {
+            if (this.selectedBranch?.name) return this.selectedBranch.name;
+            return this.$t('label.select_branch');
+        },
         isOnlineOrder: function () {
             return this.$route.name && this.$route.name.startsWith('online.');
         },
@@ -165,6 +246,9 @@ export default {
         }
     },
     mounted() {
+        if (this.isOnlineOrder && (!this.branches || this.branches.length === 0)) {
+            this.$store.dispatch('frontendBranch/lists', this.branchProps.search).catch(() => {});
+        }
 
         window.addEventListener('scroll', () => {
             const resetRoutes = [
@@ -277,6 +361,27 @@ export default {
         },
         openCanvas: function (id) {
             return appService.openCanvas(id);
+        },
+        openBranchModal: function () {
+            this.branchModalOpen = true;
+            document.body.style.overflowY = 'hidden';
+            if (!this.branches || this.branches.length === 0) {
+                this.$store.dispatch('frontendBranch/lists', this.branchProps.search).catch(() => {});
+            }
+        },
+        closeBranchModal: function () {
+            this.branchModalOpen = false;
+            document.body.style.overflowY = 'auto';
+        },
+        selectBranch: function (branchId) {
+            const id = parseInt(branchId);
+            if (!id) return;
+            this.closeBranchModal();
+            this.$store.dispatch('tableCart/initOnlineBranch', id).catch(() => {});
+            this.$router.push({
+                name: 'online.menu.branch',
+                params: { branchId: id }
+            }).catch(() => {});
         },
     }
 }

@@ -81,6 +81,7 @@ export default {
                 drivers: "lab lab-delivery-boys",
                 online_users: "lab lab-customers",
                 campaigns: "lab lab-offers",
+                cashbacks: "lab lab-offers",
             };
 
             const sortByPriority = (a, b) => {

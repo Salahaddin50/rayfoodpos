@@ -951,16 +951,18 @@ body {
     ====================================*/
 
 .ff-header .container {
-  height: 118px;
+  min-height: 118px;
+  height: auto;
   padding-top: 0.75rem;
   padding-bottom: 0.75rem;
 }
 
 @media (min-width: 1024px) {
   .ff-header .container {
-    height: 74px;
-    padding-top: 0px;
-    padding-bottom: 0px;
+    min-height: 74px;
+    height: auto;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
   }
 }
 

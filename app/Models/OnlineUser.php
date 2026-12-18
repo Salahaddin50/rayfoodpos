@@ -17,6 +17,10 @@ class OnlineUser extends Model
         'campaign_id',
         'campaign_joined_at',
         'campaign_manual_order_count',
+        'cashback_id',
+        'cashback_balance',
+        'cashback_joined_at',
+        'cashback_status',
         'last_order_id',
         'last_order_at',
     ];
@@ -26,6 +30,10 @@ class OnlineUser extends Model
         'branch_id'          => 'integer',
         'campaign_id'        => 'integer',
         'campaign_joined_at' => 'datetime',
+        'cashback_id'        => 'integer',
+        'cashback_balance'   => 'decimal:6',
+        'cashback_joined_at' => 'datetime',
+        'cashback_status'    => 'integer',
         'last_order_id'      => 'integer',
         'last_order_at'      => 'datetime',
     ];
@@ -33,6 +41,11 @@ class OnlineUser extends Model
     public function campaign(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Campaign::class, 'campaign_id', 'id');
+    }
+
+    public function cashback(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Cashback::class, 'cashback_id', 'id');
     }
 
     protected static function boot(): void
@@ -159,6 +172,26 @@ class OnlineUser extends Model
                 'name' => $campaign->freeItem->name,
                 'category_name' => $campaign->freeItem->category->name ?? null,
             ] : null,
+        ];
+    }
+
+    /**
+     * Get cashback status data for admin display
+     */
+    public function getCashbackProgressAttribute(): ?array
+    {
+        if (!$this->cashback_id || !$this->cashback) {
+            return null;
+        }
+
+        $cashback = $this->cashback;
+
+        return [
+            'type' => 'cashback',
+            'cashback_percent' => (float) $cashback->cashback_percent,
+            'balance' => (float) ($this->cashback_balance ?? 0),
+            'status' => $this->cashback_status,
+            'cashback_joined_at' => $this->cashback_joined_at?->format('Y-m-d H:i:s'),
         ];
     }
 }

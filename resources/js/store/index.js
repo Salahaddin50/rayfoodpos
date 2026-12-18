@@ -77,6 +77,7 @@ import { takeawayType } from './modules/takeawayType';
 import { onlineUser } from './modules/onlineUser';
 import { driver } from './modules/driver';
 import { campaign } from './modules/campaign';
+import { cashback } from './modules/cashback';
 
 
 export default new createStore({
@@ -159,7 +160,8 @@ export default new createStore({
         takeawayType,
         onlineUser,
         driver,
-        campaign
+        campaign,
+        cashback
     },
     plugins: [
         createPersistedState({

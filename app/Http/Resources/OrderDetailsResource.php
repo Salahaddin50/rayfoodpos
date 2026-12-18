@@ -68,6 +68,7 @@ class OrderDetailsResource extends JsonResource
             'pickup_option'                       => $this->pickup_option,
             'takeaway_type_id'                    => $this->takeaway_type_id,
             'takeaway_type'                       => $this->takeawayType,
+            'takeaway_type_name'                  => $this->takeawayType?->name,
             'pos_payment_method'                  => $this->pos_payment_method,
             'pos_payment_note'                    => $this->pos_payment_note,
             'pos_note'                            => $this->pos_note,

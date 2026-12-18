@@ -128,7 +128,7 @@
                         <tbody>
                             <tr>
                                 <td class="pt-1 pb-1 pr-1"> {{ $t('label.order_type') }}: {{
-                                    enums.orderTypeEnumArray[order.order_type] }}</td>
+                                    orderTypeWithSubtype }}</td>
                             </tr>
                             <tr>
                                 <td class="pt-1 pb-1 pr-1 align-top text-start">{{ $t('label.payment_type') }}: {{
@@ -204,6 +204,19 @@ export default {
         },
         direction: function () {
             return this.$store.getters['frontendLanguage/show'].display_mode === displayModeEnum.RTL ? 'rtl' : 'ltr';
+        },
+        orderTypeWithSubtype: function () {
+            const typeLabel = this.enums.orderTypeEnumArray[this.order?.order_type] || '';
+            const orderType = Number(this.order?.order_type);
+            let subtype = '';
+
+            if (orderType === Number(OrderTypeEnum.DINING_TABLE)) {
+                subtype = this.order?.table_name || this.order?.dining_table?.name || '';
+            } else if (orderType === Number(OrderTypeEnum.TAKEAWAY) || orderType === Number(OrderTypeEnum.DELIVERY)) {
+                subtype = this.order?.takeaway_type_name || this.order?.takeaway_type?.name || '';
+            }
+
+            return subtype ? `${typeLabel} / ${subtype}` : typeLabel;
         },
     },
     mounted() {

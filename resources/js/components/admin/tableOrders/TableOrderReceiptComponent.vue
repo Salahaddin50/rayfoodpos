@@ -125,7 +125,7 @@
                         <tbody>
                             <tr>
                                 <td class="pt-1 pb-1 pr-1"> {{ $t('label.order_type') }}:</td>
-                                <td class="pt-1 pb-1">{{ enums.orderTypeEnumArray[order.order_type] }}</td>
+                                <td class="pt-1 pb-1">{{ orderTypeWithSubtype }}</td>
                             </tr>
                             <tr>
                                 <td class="pt-1 pb-1 pr-1">{{ $t("label.payment_type") }}:</td>
@@ -215,6 +215,30 @@ export default {
         },
         direction: function () {
             return this.$store.getters['frontendLanguage/show'].display_mode === displayModeEnum.RTL ? 'rtl' : 'ltr';
+        },
+        orderTypeWithSubtype: function () {
+            const typeLabel = this.enums.orderTypeEnumArray[this.order?.order_type] || '';
+            const orderType = Number(this.order?.order_type);
+            let subtype = '';
+
+            if (orderType === Number(orderTypeEnum.DINING_TABLE) || this.order?.dining_table_id) {
+                subtype = this.order?.table_name || this.order?.dining_table?.name || '';
+            }
+
+            if (!subtype) {
+                subtype = this.order?.takeaway_type_name || this.order?.takeaway_type?.name || this.pickupOptionLabel;
+            }
+
+            return subtype ? `${typeLabel} / ${subtype}` : typeLabel;
+        },
+        pickupOptionLabel: function () {
+            const option = this.order?.pickup_option;
+            if (!option) return '';
+            if (option === 'pickup_myself') return this.$t('label.pickup_myself');
+            if (option === 'pay_to_driver') return this.$t('label.agree_with_driver');
+            if (option === 'pay_for_pickup_cost_now') return this.$t('label.pay_for_pickup_cost_now');
+            if (option === 'free_delivery') return this.$t('message.delivery_free_over_75');
+            return '';
         },
     },
 };

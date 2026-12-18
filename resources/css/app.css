@@ -131,7 +131,8 @@
     /*===================================
             COMPONENTS PART START
     ====================================*/
-    .ff-header .container { @apply h-[118px] lg:h-[74px] py-3 lg:py-0 }
+    /* min-height (not fixed height) so online branch picker under logo does not overlap search/categories */
+    .ff-header .container { @apply min-h-[118px] lg:min-h-[74px] h-auto py-3 lg:py-2 }
     .ff-header.active { @apply fixed top-0 left-0 w-full z-60 }
     #cart.active { @apply opacity-100 visible }
     #cart.active > div { @apply ltr:translate-x-0 rtl:-translate-x-0 }

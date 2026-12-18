@@ -17,6 +17,7 @@ class OnlineUserRequest extends FormRequest
             'whatsapp'    => ['required', 'string', 'max:32'],
             'location'    => ['nullable', 'string', 'max:5000'],
             'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id'],
+            'cashback_id' => ['nullable', 'integer', 'exists:cashbacks,id'],
         ];
     }
 }

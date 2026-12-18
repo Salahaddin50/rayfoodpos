@@ -62,6 +62,8 @@
                             <th class="db-table-head-th">{{ $t("label.location") }}</th>
                             <th class="db-table-head-th">{{ $t("menu.campaigns") }}</th>
                             <th class="db-table-head-th">{{ $t("label.campaign_status") || "Campaign Status" }}</th>
+                            <th class="db-table-head-th">{{ $t("menu.cashbacks") }}</th>
+                            <th class="db-table-head-th">{{ $t("label.cashback_status") || "Cashback Status" }}</th>
                             <th class="db-table-head-th">{{ $t("label.last_order") }}</th>
                             <th class="db-table-head-th hidden-print" v-if="permissionChecker('online_users_edit') || permissionChecker('online_users_delete')">
                                 {{ $t("label.action") }}
@@ -104,6 +106,31 @@
                                 <span v-else class="text-gray-400">-</span>
                             </td>
                             <td class="db-table-body-td">
+                                <span v-if="row.cashback_name" class="text-primary font-medium">{{ row.cashback_name }}</span>
+                                <span v-else class="text-gray-400">-</span>
+                            </td>
+                            <td class="db-table-body-td">
+                                <div v-if="row.cashback_progress" class="flex items-center gap-2">
+                                    <span class="text-sm text-gray-700">
+                                        {{ formatBalance(row.cashback_progress.balance) }}
+                                    </span>
+                                    <span
+                                        :class="row.cashback_progress.status === statusEnum.ACTIVE ? 'text-green-600' : 'text-gray-500'"
+                                        class="text-xs font-medium"
+                                    >
+                                        {{ row.cashback_progress.status === statusEnum.ACTIVE ? ($t("label.active") || "Active") : ($t("label.inactive") || "Inactive") }}
+                                    </span>
+                                    <button
+                                        v-if="permissionChecker('online_users_edit')"
+                                        class="text-xs text-blue-600 hover:text-blue-800 underline"
+                                        @click="openCashbackStatusModal(row)"
+                                    >
+                                        {{ $t("button.manage") }}
+                                    </button>
+                                </div>
+                                <span v-else class="text-gray-400">-</span>
+                            </td>
+                            <td class="db-table-body-td">
                                 {{ row.last_order_at }}
                             </td>
                             <td class="db-table-body-td hidden-print" v-if="permissionChecker('online_users_edit') || permissionChecker('online_users_delete')">
@@ -116,7 +143,7 @@
                     </tbody>
                     <tbody class="db-table-body" v-else>
                         <tr class="db-table-body-tr">
-                            <td class="db-table-body-td text-center" colspan="5">
+                            <td class="db-table-body-td text-center" colspan="7">
                                 <div class="p-4">
                                     {{ $t("message.no_data_available") }}
                                 </div>
@@ -161,6 +188,19 @@
                                 :searchable="true" 
                                 :clearOnClose="true" 
                                 placeholder="Select Campaign" 
+                                search-placeholder="Search..." />
+                        </div>
+                        <div class="col-12">
+                            <label class="db-field-title after:hidden">{{ $t("menu.cashbacks") }}</label>
+                            <vue-select class="db-field-control f-b-custom-select"
+                                v-model="form.cashback_id"
+                                :options="cashbacksWithNone"
+                                label-by="name"
+                                value-by="id"
+                                :closeOnSelect="true"
+                                :searchable="true"
+                                :clearOnClose="true"
+                                placeholder="Select Cashback"
                                 search-placeholder="Search..." />
                         </div>
                         <div class="col-12">
@@ -213,6 +253,19 @@
                                 search-placeholder="Search..." />
                         </div>
                         <div class="col-12">
+                            <label class="db-field-title after:hidden">{{ $t("menu.cashbacks") }}</label>
+                            <vue-select class="db-field-control f-b-custom-select"
+                                v-model="editForm.cashback_id"
+                                :options="cashbacksWithNone"
+                                label-by="name"
+                                value-by="id"
+                                :closeOnSelect="true"
+                                :searchable="true"
+                                :clearOnClose="true"
+                                placeholder="Select Cashback"
+                                search-placeholder="Search..." />
+                        </div>
+                        <div class="col-12">
                             <div class="flex flex-wrap gap-3 mt-4">
                                 <button class="db-btn py-2 text-white bg-primary" type="submit">
                                     <span>{{ $t("button.update") }}</span>
@@ -224,6 +277,108 @@
                         </div>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cashback Status Modal -->
+    <div ref="cashbackStatusModal" class="modal ff-modal">
+        <div class="modal-dialog max-w-[600px] p-0">
+            <div class="modal-header p-4 border-b">
+                <h3 class="text-base font-medium">{{ $t("label.cashback_status") || "Cashback Status" }}</h3>
+                <button class="modal-close" @click.prevent="closeCashbackStatusModal">
+                    <i class="fa-regular fa-circle-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body p-4" v-if="selectedCashbackUser">
+                <div class="mb-4">
+                    <p class="text-sm text-gray-600 mb-2">
+                        <strong>{{ $t("label.whatsapp_number") }}:</strong> {{ selectedCashbackUser.whatsapp }}
+                    </p>
+                    <p class="text-sm text-gray-600 mb-2">
+                        <strong>{{ $t("menu.cashbacks") }}:</strong> {{ selectedCashbackUser.cashback_name || '-' }}
+                    </p>
+                    <p v-if="selectedCashbackUser.cashback_joined_at" class="text-sm text-gray-600 mb-4">
+                        <strong>{{ $t("label.joined_at") || "Joined At" }}:</strong> {{ selectedCashbackUser.cashback_joined_at }}
+                    </p>
+                </div>
+
+                <div v-if="selectedCashbackUser.cashback_progress" class="space-y-4">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <p class="text-sm font-medium text-blue-900">
+                            {{ selectedCashbackUser.cashback_progress.cashback_percent }}% {{ $t("label.cashback_percent") || "Cashback" }}
+                        </p>
+                        <p class="text-sm text-blue-700 mt-1">
+                            {{ $t("label.cashback_balance") || "Balance" }}: {{ formatBalance(selectedCashbackUser.cashback_progress.balance) }}
+                        </p>
+                        <p class="text-sm mt-1"
+                            :class="selectedCashbackUser.cashback_progress.status === statusEnum.ACTIVE ? 'text-green-700' : 'text-gray-600'">
+                            {{ $t("label.status") }}:
+                            {{ selectedCashbackUser.cashback_progress.status === statusEnum.ACTIVE ? ($t("label.active") || "Active") : ($t("label.inactive") || "Inactive") }}
+                        </p>
+                    </div>
+
+                    <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <label class="text-sm font-medium text-gray-900 mb-2 block">
+                            {{ $t("label.cashback_balance") || "Cashback Balance" }}
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <input
+                                type="number"
+                                v-model.number="adjustCashbackBalance"
+                                :min="0"
+                                step="0.01"
+                                class="db-field-control flex-1"
+                            />
+                            <button
+                                class="db-btn py-2 text-white bg-blue-600"
+                                type="button"
+                                @click.prevent="adjustCashbackBalanceAction"
+                                :disabled="adjustCashbackBalance === null || adjustCashbackBalance < 0"
+                            >
+                                <span>{{ $t("message.set_order_count") || "Set" }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3 mt-6">
+                    <button
+                        v-if="selectedCashbackUser.cashback_progress && selectedCashbackUser.cashback_progress.status !== statusEnum.ACTIVE"
+                        class="db-btn py-2 text-white bg-green-600"
+                        type="button"
+                        @click.prevent="activateCashback"
+                    >
+                        <span>{{ $t("button.activate_cashback") || "Activate" }}</span>
+                    </button>
+                    <button
+                        v-if="selectedCashbackUser.cashback_progress && selectedCashbackUser.cashback_progress.status === statusEnum.ACTIVE"
+                        class="db-btn py-2 text-white bg-yellow-600"
+                        type="button"
+                        @click.prevent="deactivateCashback"
+                    >
+                        <span>{{ $t("button.deactivate_cashback") || "Deactivate" }}</span>
+                    </button>
+                    <button
+                        v-if="selectedCashbackUser.cashback_id"
+                        class="db-btn py-2 text-white bg-yellow-600"
+                        type="button"
+                        @click.prevent="resetCashbackBalance"
+                    >
+                        <span>{{ $t("button.reset_cashback") || "Reset Balance" }}</span>
+                    </button>
+                    <button
+                        v-if="selectedCashbackUser.cashback_id"
+                        class="db-btn py-2 text-white bg-red-600"
+                        type="button"
+                        @click.prevent="removeCashback"
+                    >
+                        <span>{{ $t("button.remove_cashback") || "Remove Cashback" }}</span>
+                    </button>
+                    <button class="db-btn py-2 text-white bg-gray-600" type="button" @click.prevent="closeCashbackStatusModal">
+                        <span>{{ $t("button.close") }}</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -366,6 +521,7 @@ import appService from "../../../services/appService";
 import alertService from "../../../services/alertService";
 import SmIconDeleteComponent from "../components/buttons/SmIconDeleteComponent.vue";
 import SmIconModalEditComponent from "../components/buttons/SmIconModalEditComponent.vue";
+import statusEnum from "../../../enums/modules/statusEnum";
 
 export default {
     name: "OnlineUserListComponent",
@@ -385,12 +541,16 @@ export default {
             loading: { isActive: false },
             rows: [],
             campaigns: [],
-            form: { whatsapp: "", location: "", campaign_id: null },
+            cashbacks: [],
+            statusEnum: statusEnum,
+            form: { whatsapp: "", location: "", campaign_id: null, cashback_id: null },
             editId: null,
-            editForm: { whatsapp: "", location: "", campaign_id: null },
+            editForm: { whatsapp: "", location: "", campaign_id: null, cashback_id: null },
             searchPhone: "",
             selectedCampaignUser: null,
+            selectedCashbackUser: null,
             adjustOrderCount: null,
+            adjustCashbackBalance: null,
         };
     },
     computed: {
@@ -432,20 +592,39 @@ export default {
             };
             return [noCampaignOption, ...this.campaigns];
         },
+        cashbacksWithNone() {
+            const noCashbackOption = {
+                id: null,
+                name: this.$t("label.no_cashback") || "No Cashback"
+            };
+            return [noCashbackOption, ...this.cashbacks];
+        },
     },
     mounted() {
         this.list();
         this.loadCampaigns();
+        this.loadCashbacks();
     },
     methods: {
         permissionChecker(e) {
             return appService.permissionChecker(e);
+        },
+        formatBalance(value) {
+            const amount = Number(value || 0);
+            return amount.toFixed(2);
         },
         loadCampaigns() {
             this.$store.dispatch("campaign/lists", { paginate: 0, status: 5 }).then((res) => {
                 this.campaigns = res.data.data || [];
             }).catch(() => {
                 this.campaigns = [];
+            });
+        },
+        loadCashbacks() {
+            this.$store.dispatch("cashback/lists", { paginate: 0, status: 5 }).then((res) => {
+                this.cashbacks = res.data.data || [];
+            }).catch(() => {
+                this.cashbacks = [];
             });
         },
         list() {
@@ -494,7 +673,7 @@ export default {
             });
         },
         openCreate() {
-            this.form = { whatsapp: "", location: "", campaign_id: null };
+            this.form = { whatsapp: "", location: "", campaign_id: null, cashback_id: null };
             appService.modalShow(this.$refs.createModal);
         },
         closeCreate() {
@@ -513,7 +692,12 @@ export default {
         },
         openEdit(row) {
             this.editId = row.id;
-            this.editForm = { whatsapp: row.whatsapp || "", location: row.location || "", campaign_id: row.campaign_id || null };
+            this.editForm = {
+                whatsapp: row.whatsapp || "",
+                location: row.location || "",
+                campaign_id: row.campaign_id || null,
+                cashback_id: row.cashback_id || null,
+            };
             appService.modalShow(this.$refs.editModal);
         },
         closeEdit() {
@@ -753,6 +937,127 @@ export default {
                 }).catch((err) => {
                     this.loading.isActive = false;
                     alertService.error(err?.response?.data?.message || "Failed to remove campaign");
+                });
+            });
+        },
+        refreshCashbackModalUser() {
+            return this.$store.dispatch("onlineUser/lists", { paginate: 0, order_column: "last_order_at", order_type: "desc" })
+                .then(() => {
+                    this.rows = this.onlineUsers || [];
+                    if (this.selectedCashbackUser) {
+                        const updatedUser = this.rows.find(r => r.id === this.selectedCashbackUser.id);
+                        if (updatedUser) {
+                            this.selectedCashbackUser = updatedUser;
+                            this.adjustCashbackBalance = updatedUser.cashback_progress?.balance || 0;
+                        }
+                    }
+                });
+        },
+        openCashbackStatusModal(row) {
+            this.selectedCashbackUser = row;
+            this.adjustCashbackBalance = row.cashback_progress?.balance || 0;
+            appService.modalShow(this.$refs.cashbackStatusModal);
+        },
+        closeCashbackStatusModal() {
+            appService.modalHide(this.$refs.cashbackStatusModal);
+            this.selectedCashbackUser = null;
+            this.adjustCashbackBalance = null;
+        },
+        adjustCashbackBalanceAction() {
+            if (!this.selectedCashbackUser || this.adjustCashbackBalance === null || this.adjustCashbackBalance < 0) {
+                return;
+            }
+            this.loading.isActive = true;
+            this.$store.dispatch("onlineUser/updateCashbackStatus", {
+                id: this.selectedCashbackUser.id,
+                action: 'adjust',
+                balance: this.adjustCashbackBalance,
+            }).then(() => {
+                this.refreshCashbackModalUser().then(() => {
+                    this.loading.isActive = false;
+                    alertService.success(this.$t("message.cashback_balance_updated") || "Cashback balance updated successfully");
+                }).catch(() => {
+                    this.loading.isActive = false;
+                });
+            }).catch((err) => {
+                this.loading.isActive = false;
+                alertService.error(err?.response?.data?.message || "Failed to update cashback balance");
+            });
+        },
+        activateCashback() {
+            if (!this.selectedCashbackUser) return;
+            this.loading.isActive = true;
+            this.$store.dispatch("onlineUser/updateCashbackStatus", {
+                id: this.selectedCashbackUser.id,
+                action: 'activate',
+            }).then(() => {
+                this.refreshCashbackModalUser().then(() => {
+                    this.loading.isActive = false;
+                    alertService.success(this.$t("message.cashback_activated") || "Cashback activated successfully");
+                }).catch(() => {
+                    this.loading.isActive = false;
+                });
+            }).catch((err) => {
+                this.loading.isActive = false;
+                alertService.error(err?.response?.data?.message || "Failed to activate cashback");
+            });
+        },
+        deactivateCashback() {
+            if (!this.selectedCashbackUser) return;
+            this.loading.isActive = true;
+            this.$store.dispatch("onlineUser/updateCashbackStatus", {
+                id: this.selectedCashbackUser.id,
+                action: 'deactivate',
+            }).then(() => {
+                this.refreshCashbackModalUser().then(() => {
+                    this.loading.isActive = false;
+                    alertService.success(this.$t("message.cashback_deactivated") || "Cashback deactivated successfully");
+                }).catch(() => {
+                    this.loading.isActive = false;
+                });
+            }).catch((err) => {
+                this.loading.isActive = false;
+                alertService.error(err?.response?.data?.message || "Failed to deactivate cashback");
+            });
+        },
+        resetCashbackBalance() {
+            if (!this.selectedCashbackUser) return;
+            appService.destroyConfirmation(this.$t("message.confirm_reset_cashback") || "Reset cashback balance to 0?").then(() => {
+                this.loading.isActive = true;
+                this.$store.dispatch("onlineUser/updateCashbackStatus", {
+                    id: this.selectedCashbackUser.id,
+                    action: 'reset',
+                }).then(() => {
+                    this.refreshCashbackModalUser().then(() => {
+                        this.loading.isActive = false;
+                        alertService.success(this.$t("message.cashback_reset") || "Cashback balance reset successfully");
+                    }).catch(() => {
+                        this.loading.isActive = false;
+                    });
+                }).catch((err) => {
+                    this.loading.isActive = false;
+                    alertService.error(err?.response?.data?.message || "Failed to reset cashback");
+                });
+            });
+        },
+        removeCashback() {
+            if (!this.selectedCashbackUser) return;
+            appService.destroyConfirmation(this.$t("message.confirm_remove_cashback") || "Remove this cashback from the user?").then(() => {
+                this.loading.isActive = true;
+                this.$store.dispatch("onlineUser/updateCashbackStatus", {
+                    id: this.selectedCashbackUser.id,
+                    action: 'remove',
+                }).then(() => {
+                    this.refreshCashbackModalUser().then(() => {
+                        this.loading.isActive = false;
+                        alertService.success(this.$t("message.cashback_removed") || "Cashback removed successfully");
+                        this.closeCashbackStatusModal();
+                    }).catch(() => {
+                        this.loading.isActive = false;
+                    });
+                }).catch((err) => {
+                    this.loading.isActive = false;
+                    alertService.error(err?.response?.data?.message || "Failed to remove cashback");
                 });
             });
         },

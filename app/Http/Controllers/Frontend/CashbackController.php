@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Http\Controllers\Frontend;
+
+use App\Enums\Status;
+use App\Http\Controllers\Controller;
+use App\Models\Cashback;
+use App\Models\OnlineUser;
+use App\Support\WhatsAppNormalizer;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+class CashbackController extends Controller
+{
+    /**
+     * List active cashbacks for frontend
+     */
+    public function index(Request $request)
+    {
+        try {
+            $cashbacks = Cashback::where('status', Status::ACTIVE)
+                ->where(function ($query) {
+                    $query->whereNull('end_date')
+                        ->orWhere('end_date', '>=', now());
+                })
+                ->orderBy('name')
+                ->get()
+                ->map(function ($cashback) {
+                    $percent = $cashback->cashback_percent;
+                    if ($percent == floor((float) $percent)) {
+                        $percent = (int) $percent;
+                    }
+
+                    return [
+                        'id'               => $cashback->id,
+                        'name'             => $cashback->name,
+                        'description'      => $cashback->description,
+                        'cashback_percent' => $percent,
+                        'start_date'       => $cashback->start_date,
+                        'end_date'         => $cashback->end_date,
+                    ];
+                });
+
+            return response()->json([
+                'status' => true,
+                'data'   => $cashbacks,
+            ]);
+        } catch (Exception $exception) {
+            return response()->json([
+                'status'  => false,
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Join a cashback program (link user to cashback)
+     */
+    public function join(Request $request)
+    {
+        try {
+            $request->validate([
+                'cashback_id' => 'required|integer|exists:cashbacks,id',
+                'phone'       => 'required|string|max:32',
+                'branch_id'   => 'required|integer|exists:branches,id',
+            ]);
+
+            $whatsapp = WhatsAppNormalizer::normalize($request->phone);
+            if ($whatsapp === '') {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Invalid WhatsApp number',
+                ], 422);
+            }
+
+            $cashback = Cashback::find($request->cashback_id);
+            if (!$cashback || (int) $cashback->status !== Status::ACTIVE) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'This cashback program is not available.',
+                ], 422);
+            }
+
+            $now = now();
+            if ($cashback->start_date && $cashback->start_date > $now) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'This cashback program has not started yet.',
+                ], 422);
+            }
+            if ($cashback->end_date && $cashback->end_date < $now) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'This cashback program has ended.',
+                ], 422);
+            }
+
+            $onlineUser = OnlineUser::withoutGlobalScopes()
+                ->where('branch_id', $request->branch_id)
+                ->where('whatsapp', $whatsapp)
+                ->with('cashback')
+                ->first();
+
+            if ($onlineUser && $onlineUser->cashback_id) {
+                if ((int) $onlineUser->cashback_id === (int) $cashback->id) {
+                    return response()->json([
+                        'status'  => true,
+                        'message' => 'You are already enrolled in this cashback!',
+                        'data'    => [
+                            'cashback_name'    => $cashback->name,
+                            'cashback_percent' => (float) $cashback->cashback_percent,
+                            'balance'          => (float) ($onlineUser->cashback_balance ?? 0),
+                        ],
+                    ]);
+                }
+
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'You are already enrolled in "' . ($onlineUser->cashback->name ?? 'another cashback') . '". Remove it first before joining another.',
+                ], 422);
+            }
+
+            if (!$onlineUser) {
+                $onlineUser = OnlineUser::create([
+                    'branch_id' => $request->branch_id,
+                    'whatsapp'  => $whatsapp,
+                ]);
+            }
+
+            $onlineUser->update([
+                'cashback_id'        => $cashback->id,
+                'cashback_balance'   => $onlineUser->cashback_balance ?? 0,
+                'cashback_joined_at' => now(),
+                'cashback_status'    => Status::ACTIVE,
+            ]);
+
+            return response()->json([
+                'status'  => true,
+                'message' => 'Successfully joined the cashback program!',
+                'data'    => [
+                    'cashback_name'    => $cashback->name,
+                    'cashback_percent' => (float) $cashback->cashback_percent,
+                    'balance'          => (float) ($onlineUser->fresh()->cashback_balance ?? 0),
+                ],
+            ]);
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Validation failed',
+                'errors'  => $exception->errors(),
+            ], 422);
+        } catch (Exception $exception) {
+            return response()->json([
+                'status'  => false,
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Get cashback status for a user
+     */
+    public function progress(Request $request)
+    {
+        try {
+            $request->validate([
+                'phone'     => 'required|string|max:32',
+                'branch_id' => 'required|integer|exists:branches,id',
+            ]);
+
+            $whatsapp = WhatsAppNormalizer::normalize($request->phone);
+            if ($whatsapp === '') {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Invalid WhatsApp number',
+                ], 422);
+            }
+
+            $onlineUser = OnlineUser::withoutGlobalScopes()
+                ->where('branch_id', $request->branch_id)
+                ->where('whatsapp', $whatsapp)
+                ->with('cashback')
+                ->first();
+
+            if (!$onlineUser || !$onlineUser->cashback_id || !$onlineUser->cashback) {
+                return response()->json([
+                    'status'  => true,
+                    'message' => 'No cashback enrollment found',
+                    'data'    => null,
+                ]);
+            }
+
+            $cashback = $onlineUser->cashback;
+
+            return response()->json([
+                'status' => true,
+                'data'   => [
+                    'cashback_id'        => $cashback->id,
+                    'cashback_name'      => $cashback->name,
+                    'cashback_percent'   => (float) $cashback->cashback_percent,
+                    'balance'            => (float) ($onlineUser->cashback_balance ?? 0),
+                    'status'             => $onlineUser->cashback_status,
+                    'cashback_joined_at' => $onlineUser->cashback_joined_at?->format('Y-m-d H:i:s'),
+                    'description'        => $cashback->description,
+                ],
+            ]);
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Validation failed',
+                'errors'  => $exception->errors(),
+            ], 422);
+        } catch (Exception $exception) {
+            return response()->json([
+                'status'  => false,
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
+    }
+}

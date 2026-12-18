@@ -89,6 +89,17 @@ export const onlineUser = {
                     .catch((err) => reject(err));
             });
         },
+        updateCashbackStatus: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios
+                    .post(`admin/online-users/${payload.id}/cashback-status`, {
+                        action: payload.action,
+                        balance: payload.balance ?? null,
+                    })
+                    .then((res) => resolve(res))
+                    .catch((err) => reject(err));
+            });
+        },
     },
     mutations: {
         lists: function (state, payload) {

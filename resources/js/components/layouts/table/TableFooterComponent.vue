@@ -44,6 +44,9 @@
                         <a href="#" @click.prevent="openCampaignModal" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
                             {{ $t('button.join_campaign') }}
                         </a>
+                        <a href="#" @click.prevent="openCashbackModal" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
+                            {{ $t('button.join_cashback') }}
+                        </a>
                         <a v-if="!isStandalone" href="#" @click.prevent="installApp" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
                             {{ $t('button.install_app') }}
                         </a>
@@ -409,6 +412,180 @@
             </button>
         </div>
     </div>
+
+    <!-- Join Cashback Modal -->
+    <div ref="cashbackModal" id="cashback-modal" class="modal ff-modal">
+        <div class="modal-dialog max-w-[400px] relative">
+            <button class="modal-close fa-regular fa-circle-xmark absolute top-5 right-5"
+                @click.prevent="closeCashbackModal"></button>
+            <div class="modal-body">
+                <h3 class="capitalize text-lg font-medium text-center mt-2 mb-4">
+                    {{ $t('button.join_cashback') }}
+                </h3>
+
+                <div>
+                    <form @submit.prevent="checkUserCashback" class="space-y-4 mb-6">
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-700">{{ $t('label.whatsapp_number') }}</label>
+                            <div class="flex gap-2">
+                                <select v-model="cashbackForm.prefix" class="w-[100px] text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary">
+                                    <option value="+994">+994</option>
+                                </select>
+                                <input
+                                    v-model="cashbackForm.number"
+                                    type="text"
+                                    placeholder="50xxxxxx"
+                                    class="flex-1 text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
+                                    required
+                                    maxlength="12"
+                                />
+                            </div>
+                        </div>
+                        <button type="submit" :disabled="cashbackLoading.isActive"
+                            class="w-full rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                            {{ cashbackLoading.isActive ? $t('button.loading') : $t('button.search') }}
+                        </button>
+                    </form>
+                </div>
+
+                <div>
+                    <h4 class="text-sm font-medium text-gray-700 mb-3">{{ $t('label.available_cashbacks') }}</h4>
+                    <div v-if="cashbacks.length > 0" class="space-y-2 max-h-[300px] overflow-y-auto">
+                        <div
+                            v-for="cashback in cashbacks"
+                            :key="cashback.id"
+                            class="p-3 rounded-lg border border-gray-200 hover:border-primary transition-colors"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex-1 min-w-0">
+                                    <h5 class="text-sm font-semibold text-gray-900 truncate">{{ cashback.name }}</h5>
+                                    <p v-if="cashback.description" class="text-xs text-gray-500 truncate">{{ cashback.description }}</p>
+                                    <p class="text-xs text-gray-400 mt-1">
+                                        <span v-if="cashback.start_date">{{ formatCampaignDate(cashback.start_date) }}</span>
+                                        <span v-if="cashback.start_date && cashback.end_date"> - </span>
+                                        <span v-if="cashback.end_date">{{ formatCampaignDate(cashback.end_date) }}</span>
+                                        <span v-if="!cashback.start_date && !cashback.end_date">{{ $t('label.ongoing') }}</span>
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <span class="text-xs px-2 py-0.5 rounded-full whitespace-nowrap bg-emerald-100 text-emerald-700">
+                                        {{ cashback.cashback_percent }}%
+                                    </span>
+                                    <button
+                                        type="button"
+                                        @click="toggleCashbackInfo(cashback.id)"
+                                        class="text-xs px-2 py-0.5 rounded-full border border-gray-200 text-gray-600 hover:border-primary hover:text-primary transition-colors"
+                                    >
+                                        {{ expandedCashbackId === cashback.id ? $t('button.hide') : $t('button.info') }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div v-if="expandedCashbackId === cashback.id" class="mt-3 text-xs text-gray-600 space-y-1">
+                                <div v-if="cashback.description" class="text-gray-700">
+                                    <span class="font-medium">{{ $t('label.description') }}:</span>
+                                    <span class="break-words">{{ cashback.description }}</span>
+                                </div>
+                                <div>
+                                    <span class="font-medium">{{ $t('label.cashback_percent') }}:</span>
+                                    {{ cashback.cashback_percent }}%
+                                </div>
+                                <p class="text-gray-500 italic">
+                                    {{ $t('message.cashback_philosophy') }}
+                                </p>
+                            </div>
+
+                            <div class="mt-2 flex items-center gap-2">
+                                <span
+                                    v-if="!hasSearchedCashback"
+                                    class="text-xs text-gray-400 italic"
+                                >
+                                    {{ $t('message.enter_phone_to_join') }}
+                                </span>
+
+                                <template v-else>
+                                    <span
+                                        v-if="userCashbackId && userCashbackId === cashback.id"
+                                        class="text-xs px-3 py-1 rounded-full bg-green-100 text-green-700 font-medium"
+                                    >
+                                        ✓ {{ $t('label.joined') }}
+                                    </span>
+
+                                    <button
+                                        v-else
+                                        type="button"
+                                        @click="joinCashback(cashback)"
+                                        :disabled="cashbackLoading.isActive"
+                                        class="text-xs px-3 py-1 rounded-full bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50"
+                                    >
+                                        {{ $t('button.join') }}
+                                    </button>
+
+                                    <button
+                                        v-if="userCashbackId && userCashbackId === cashback.id"
+                                        type="button"
+                                        @click="viewCashbackStatus(cashback)"
+                                        class="text-xs px-3 py-1 rounded-full border border-primary text-primary hover:bg-primary hover:text-white transition-colors"
+                                    >
+                                        {{ $t('button.status') }}
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    <div v-else class="text-center py-4">
+                        <p class="text-sm text-gray-600">{{ $t('message.no_cashbacks_available') }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cashback Status Modal -->
+    <div v-if="showCashbackProgressModal && cashbackProgress" class="fixed inset-0 z-[9999] flex items-center justify-center">
+        <div class="absolute inset-0 bg-black/50" @click="closeCashbackProgressModal"></div>
+        <div class="relative bg-white rounded-lg shadow-xl max-w-[350px] w-full mx-4 p-6">
+            <button
+                type="button"
+                @click="closeCashbackProgressModal"
+                class="absolute top-3 right-3 text-gray-400 hover:text-gray-600 text-xl"
+            >
+                ✕
+            </button>
+
+            <div class="text-center mb-4">
+                <h4 class="text-lg font-semibold text-gray-900">
+                    {{ $t('label.cashback_status') }}
+                </h4>
+                <p class="text-sm text-gray-600 mt-1">{{ cashbackProgress.cashback_name }}</p>
+            </div>
+
+            <div class="mt-4 space-y-3">
+                <div class="bg-emerald-50 rounded-lg p-4 border border-emerald-200 text-center">
+                    <p class="text-sm font-medium text-emerald-900">
+                        {{ cashbackProgress.cashback_percent }}% {{ $t('label.cashback_percent') }}
+                    </p>
+                    <p class="text-lg font-semibold text-emerald-700 mt-2">
+                        {{ $t('label.cashback_balance') }}: {{ formatCashbackBalance(cashbackProgress.balance) }}
+                    </p>
+                    <p class="text-xs text-emerald-700 mt-2">
+                        {{ $t('message.cashback_philosophy') }}
+                    </p>
+                </div>
+                <p v-if="cashbackProgress.cashback_joined_at" class="text-xs text-gray-500 text-center">
+                    {{ $t('label.joined_at') }}: {{ cashbackProgress.cashback_joined_at }}
+                </p>
+            </div>
+
+            <button
+                type="button"
+                @click="closeCashbackProgressModal"
+                class="w-full mt-6 rounded-3xl text-center font-medium leading-6 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+                {{ $t('button.close') }}
+            </button>
+        </div>
+    </div>
 </template>
 
 
@@ -451,6 +628,20 @@ export default {
             userCampaignId: null, // Campaign the user has joined
             hasSearchedCampaign: false, // Whether user has clicked Search
             expandedCampaignId: null, // Campaign card info toggle
+            // Cashback data
+            cashbacks: [],
+            cashbackForm: {
+                prefix: '+994',
+                number: ''
+            },
+            cashbackLoading: {
+                isActive: false,
+            },
+            cashbackProgress: null,
+            showCashbackProgressModal: false,
+            userCashbackId: null,
+            hasSearchedCashback: false,
+            expandedCashbackId: null,
         }
     },
     computed: {
@@ -939,6 +1130,195 @@ export default {
                 
                 alert(errorMessage);
                 this.campaignLoading.isActive = false;
+            });
+        },
+        // Cashback methods
+        openCashbackModal: function () {
+            this.cashbackForm.prefix = '+994';
+            this.cashbackForm.number = '';
+            this.cashbackProgress = null;
+            this.showCashbackProgressModal = false;
+            this.userCashbackId = null;
+            this.hasSearchedCashback = false;
+            this.expandedCashbackId = null;
+            this.loadCashbacks();
+
+            const modalTarget = this.$refs.cashbackModal;
+            if (modalTarget) {
+                modalTarget.classList.add("active");
+                document.body.style.overflowY = "hidden";
+            }
+        },
+        closeCashbackModal: function () {
+            const modalTarget = this.$refs.cashbackModal;
+            if (modalTarget) {
+                modalTarget.classList.remove("active");
+                document.body.style.overflowY = "";
+            }
+            this.cashbackProgress = null;
+            this.showCashbackProgressModal = false;
+        },
+        toggleCashbackInfo: function (cashbackId) {
+            this.expandedCashbackId = (this.expandedCashbackId === cashbackId) ? null : cashbackId;
+        },
+        formatCashbackBalance: function (value) {
+            return Number(value || 0).toFixed(2);
+        },
+        loadCashbacks: function () {
+            this.cashbackLoading.isActive = true;
+            axios.get('frontend/cashback').then((response) => {
+                if (response.data.status && response.data.data) {
+                    this.cashbacks = (response.data.data || []).map((c) => {
+                        return {
+                            ...c,
+                            id: c?.id !== undefined && c?.id !== null ? Number(c.id) : c.id,
+                            cashback_percent: c?.cashback_percent !== undefined && c?.cashback_percent !== null
+                                ? Number(c.cashback_percent)
+                                : c.cashback_percent,
+                        };
+                    });
+                } else {
+                    this.cashbacks = [];
+                }
+                this.cashbackLoading.isActive = false;
+            }).catch((error) => {
+                console.error('Error loading cashbacks:', error);
+                this.cashbacks = [];
+                this.cashbackLoading.isActive = false;
+            });
+        },
+        checkUserCashback: function () {
+            const phoneNumber = this.cashbackForm.prefix + this.cashbackForm.number;
+            if (!phoneNumber || phoneNumber.length < 10) return;
+
+            let normalizedNumber = phoneNumber;
+            if (normalizedNumber.startsWith('+9940')) {
+                normalizedNumber = '+994' + normalizedNumber.substring(5);
+            }
+
+            const branchId = Number(
+                this.onlineBranchId
+                || this.$route.params.branchId
+                || (this.branches && this.branches.length > 0 ? this.branches[0].id : null)
+            );
+
+            if (!branchId) {
+                console.error('No branch ID available');
+                return;
+            }
+
+            this.cashbackLoading.isActive = true;
+            axios.post('frontend/cashback/progress', {
+                phone: normalizedNumber,
+                branch_id: branchId
+            }).then((response) => {
+                if (response.data.status && response.data.data && response.data.data.cashback_id) {
+                    this.userCashbackId = Number(response.data.data.cashback_id);
+                } else {
+                    this.userCashbackId = null;
+                }
+                this.hasSearchedCashback = true;
+                this.cashbackLoading.isActive = false;
+            }).catch((error) => {
+                this.userCashbackId = null;
+                this.hasSearchedCashback = false;
+                this.cashbackLoading.isActive = false;
+
+                const msg = error?.response?.data?.message
+                    || (error?.response?.data?.errors ? JSON.stringify(error.response.data.errors) : null)
+                    || 'Failed to check cashback status';
+                alert(msg);
+            });
+        },
+        viewCashbackStatus: function () {
+            const phoneNumber = this.cashbackForm.prefix + this.cashbackForm.number;
+            let normalizedNumber = phoneNumber;
+            if (normalizedNumber.startsWith('+9940')) {
+                normalizedNumber = '+994' + normalizedNumber.substring(5);
+            }
+
+            const branchId = Number(
+                this.onlineBranchId
+                || this.$route.params.branchId
+                || (this.branches && this.branches.length > 0 ? this.branches[0].id : null)
+            );
+            if (!branchId) return;
+
+            this.cashbackLoading.isActive = true;
+            axios.post('frontend/cashback/progress', {
+                phone: normalizedNumber,
+                branch_id: branchId
+            }).then((response) => {
+                if (response.data.status && response.data.data) {
+                    this.cashbackProgress = response.data.data;
+                    this.showCashbackProgressModal = true;
+                }
+                this.cashbackLoading.isActive = false;
+            }).catch((error) => {
+                this.cashbackLoading.isActive = false;
+                const msg = error?.response?.data?.message
+                    || (error?.response?.data?.errors ? JSON.stringify(error.response.data.errors) : null)
+                    || 'Failed to load cashback status';
+                alert(msg);
+            });
+        },
+        closeCashbackProgressModal: function () {
+            this.showCashbackProgressModal = false;
+        },
+        joinCashback: function (cashback) {
+            const phoneNumber = this.cashbackForm.prefix + this.cashbackForm.number;
+            let normalizedNumber = phoneNumber;
+            if (normalizedNumber.startsWith('+9940')) {
+                normalizedNumber = '+994' + normalizedNumber.substring(5);
+            }
+
+            if (!normalizedNumber || normalizedNumber.length < 10) {
+                alert(this.$t('message.enter_phone_first'));
+                return;
+            }
+
+            const branchId = Number(
+                this.onlineBranchId
+                || this.$route.params.branchId
+                || (this.branches && this.branches.length > 0 ? this.branches[0].id : null)
+            );
+
+            if (!branchId || isNaN(branchId)) {
+                alert(this.$t('message.branch_required') || 'Please select a branch first.');
+                return;
+            }
+
+            if (!cashback || !cashback.id) {
+                alert('Invalid cashback. Please try again.');
+                return;
+            }
+
+            this.cashbackLoading.isActive = true;
+            axios.post('frontend/cashback/join', {
+                cashback_id: Number(cashback.id),
+                phone: normalizedNumber,
+                branch_id: branchId
+            }).then((response) => {
+                if (response.data.status) {
+                    this.userCashbackId = Number(cashback.id);
+                    this.cashbackLoading.isActive = false;
+                } else {
+                    alert(response.data.message || 'Failed to join cashback');
+                    this.cashbackLoading.isActive = false;
+                }
+            }).catch((error) => {
+                let errorMessage = 'Failed to join cashback';
+                if (error.response?.data) {
+                    if (error.response.data.errors) {
+                        const errors = error.response.data.errors;
+                        const errorMessages = Object.values(errors).flat();
+                        errorMessage = errorMessages.join('\n');
+                    } else if (error.response.data.message) {
+                        errorMessage = error.response.data.message;
+                    }
+                }
+                alert(errorMessage);
+                this.cashbackLoading.isActive = false;
             });
         }
     },

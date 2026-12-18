@@ -73,6 +73,7 @@ use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\OnlineUserController;
 use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\CampaignRegistrationController;
+use App\Http\Controllers\Admin\CashbackController;
 use App\Http\Controllers\Table\OrderController as TableOrderController;
 use App\Http\Controllers\Frontend\ItemController as FrontendItemController;
 use App\Http\Controllers\Frontend\PageController as FrontendPageController;
@@ -392,6 +393,14 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::delete('/registration/{campaign}/{registration}', [CampaignRegistrationController::class, 'destroy']);
     });
 
+    Route::prefix('cashback')->name('cashback.')->group(function () {
+        Route::get('/', [CashbackController::class, 'index']);
+        Route::get('/show/{cashback}', [CashbackController::class, 'show']);
+        Route::post('/', [CashbackController::class, 'store']);
+        Route::match(['post', 'put', 'patch'], '/{cashback}', [CashbackController::class, 'update']);
+        Route::delete('/{cashback}', [CashbackController::class, 'destroy']);
+    });
+
     Route::prefix('item')->name('item.')->group(function () {
         Route::get('/', [ItemController::class, 'index']);
         Route::get('/show/{item}', [ItemController::class, 'show']);
@@ -534,6 +543,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::match(['post', 'put', 'patch'], '/{onlineUser}', [OnlineUserController::class, 'update']);
         Route::delete('/{onlineUser}', [OnlineUserController::class, 'destroy']);
         Route::post('/{onlineUser}/campaign-progress', [OnlineUserController::class, 'updateCampaignProgress']);
+        Route::post('/{onlineUser}/cashback-status', [OnlineUserController::class, 'updateCashbackStatus']);
     });
 
     Route::prefix('drivers')->name('drivers.')->group(function () {
@@ -666,6 +676,14 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
         Route::post('/progress', [\App\Http\Controllers\Frontend\CampaignController::class, 'progress'])
             ->middleware('campaign.ratelimit:progress')
             ->middleware('throttle:30,1'); // Also limit by IP: 30 per minute
+    });
+
+    Route::prefix('cashback')->name('cashback.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Frontend\CashbackController::class, 'index']);
+        Route::post('/join', [\App\Http\Controllers\Frontend\CashbackController::class, 'join'])
+            ->middleware('throttle:10,1');
+        Route::post('/progress', [\App\Http\Controllers\Frontend\CashbackController::class, 'progress'])
+            ->middleware('throttle:30,1');
     });
 });
 
