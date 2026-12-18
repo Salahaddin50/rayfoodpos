@@ -45,7 +45,7 @@
                     </div>
 
                     <button @click.prevent="openCanvas('cart')" type="button"
-                        class="webcart flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-2.5 transition text-white bg-heading">
+                        class="webcart flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-2.5 transition text-white bg-primary hover:bg-primary-dark">
                         <i class="fa-solid fa-bag-shopping text-sm"></i>
                         <span class="whitespace-nowrap text-sm">
                             {{ currencyFormat(subtotal, setting.site_digit_after_decimal_point,
@@ -150,7 +150,7 @@
                 </div>
 
                 <button @click.prevent="openCanvas('cart')"
-                    class="webcart hidden lg:flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 transition text-white bg-heading">
+                    class="webcart hidden lg:flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 transition text-white bg-primary hover:bg-primary-dark">
                     <i class="fa-solid fa-bag-shopping text-sm"></i>
                     <span class="whitespace-nowrap">
                         {{ currencyFormat(subtotal, setting.site_digit_after_decimal_point,
