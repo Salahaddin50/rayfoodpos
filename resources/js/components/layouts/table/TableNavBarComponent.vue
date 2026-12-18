@@ -3,7 +3,7 @@
 
     <header class="shadow-xs bg-white ff-header" ref="ffHeader">
         <div class="container flex flex-col lg:flex-row lg:flex-wrap items-center justify-between">
-            <div class="w-full flex items-center justify-between gap-3 xl:gap-8 lg:justify-start lg:w-fit">
+            <div class="w-full flex items-start justify-between gap-3 xl:gap-8 lg:justify-start lg:w-fit">
                 <div class="flex flex-col items-start gap-1 min-w-0">
                     <router-link :to="homeRoute"
                         class="flex-shrink-0">
