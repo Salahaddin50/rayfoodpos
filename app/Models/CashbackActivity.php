@@ -27,6 +27,7 @@ class CashbackActivity extends Model
     protected $fillable = [
         'online_user_id',
         'cashback_id',
+        'order_id',
         'branch_id',
         'type',
         'amount',
@@ -41,6 +42,7 @@ class CashbackActivity extends Model
         'id'             => 'integer',
         'online_user_id' => 'integer',
         'cashback_id'    => 'integer',
+        'order_id'       => 'integer',
         'branch_id'      => 'integer',
         'amount'         => 'decimal:6',
         'balance_before' => 'decimal:6',
@@ -79,7 +81,8 @@ class CashbackActivity extends Model
         float $balanceAfter,
         string $source = self::SOURCE_SYSTEM,
         ?string $note = null,
-        ?int $cashbackId = null
+        ?int $cashbackId = null,
+        ?int $orderId = null
     ): ?self {
         try {
             if (!self::tableReady()) {
@@ -91,6 +94,7 @@ class CashbackActivity extends Model
             return self::create([
                 'online_user_id' => $onlineUser->id,
                 'cashback_id'    => $cashbackId ?? $onlineUser->cashback_id,
+                'order_id'       => $orderId,
                 'branch_id'      => $onlineUser->branch_id,
                 'type'           => $type,
                 'amount'         => $amount,
@@ -107,6 +111,21 @@ class CashbackActivity extends Model
                 'message'        => $e->getMessage(),
             ]);
             return null;
+        }
+    }
+
+    public static function alreadyEarnedForOrder(int $orderId): bool
+    {
+        try {
+            if (!self::tableReady() || $orderId <= 0) {
+                return false;
+            }
+
+            return self::where('order_id', $orderId)
+                ->where('type', self::TYPE_EARN)
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 
@@ -173,6 +192,7 @@ class CashbackActivity extends Model
             'note'           => $this->note,
             'cashback_id'    => $this->cashback_id,
             'cashback_name'  => $this->cashback?->name,
+            'order_id'       => $this->order_id,
             'whatsapp'       => $this->onlineUser?->whatsapp,
             'created_at'     => $this->created_at?->format('Y-m-d H:i:s'),
         ];

@@ -1053,18 +1053,24 @@ class OrderService
     {
         try {
             if ($auth) {
-                if ($order->user_id == Auth::user()->id) {
-                    $order->payment_status = $request->payment_status;
-                    $order->save();
-                    return $order;
-                } else {
+                if ($order->user_id != Auth::user()->id) {
                     return [];
                 }
-            } else {
-                $order->payment_status = $request->payment_status;
-                $order->save();
-                return $order;
             }
+
+            $order->payment_status = $request->payment_status;
+            $order->save();
+
+            // If payment becomes paid, ensure cashback is credited (idempotent).
+            if ((int) $order->payment_status === PaymentStatus::PAID) {
+                try {
+                    app(OnlineUserService::class)->applyCashbackFromOrder($order);
+                } catch (\Throwable $e) {
+                    Log::warning('Cashback on payment status change failed: ' . $e->getMessage());
+                }
+            }
+
+            return $order;
         } catch (Exception $exception) {
             Log::info($exception->getMessage());
             throw new Exception(QueryExceptionLibrary::message($exception), 422);
