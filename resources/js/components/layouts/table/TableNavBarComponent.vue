@@ -2,7 +2,7 @@
     <LoadingComponent :props="loading" />
 
     <header class="shadow-xs bg-white ff-header" ref="ffHeader">
-        <div class="container flex flex-col lg:flex-row items-center justify-between">
+        <div class="container flex flex-col lg:flex-row lg:flex-wrap items-center justify-between">
             <div class="w-full flex items-center justify-between gap-3 xl:gap-8 lg:justify-start lg:w-fit">
                 <div class="flex flex-col items-start gap-1 min-w-0">
                     <router-link :to="homeRoute"
@@ -55,7 +55,45 @@
                 </div>
             </div>
 
-            <div class="flex flex-col items-center justify-end gap-3 w-full mt-3 lg:flex-row lg:w-fit lg:mt-0">
+            <!-- Promo banners: cashback (left) + campaigns (right), half width each -->
+            <div class="w-full grid grid-cols-2 gap-2 mt-3 lg:order-last lg:mt-2">
+                <button
+                    type="button"
+                    @click.prevent="openCashbackBanner"
+                    class="promo-banner promo-banner--cashback flex items-center gap-2.5 w-full h-[3cm] min-h-[56px] max-h-[3cm] rounded-2xl px-3 text-left transition active:scale-[0.98]"
+                >
+                    <span class="promo-banner__icon flex items-center justify-center w-9 h-9 rounded-xl bg-white/20 flex-shrink-0">
+                        <i class="lab lab-cash text-white text-lg"></i>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-sm font-semibold text-white leading-tight truncate">
+                            {{ $t('label.cashback_banner_title') }}
+                        </span>
+                        <span class="block text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                            {{ $t('label.cashback_banner_subtitle') }}
+                        </span>
+                    </span>
+                </button>
+                <button
+                    type="button"
+                    @click.prevent="openCampaignBanner"
+                    class="promo-banner promo-banner--campaign flex items-center gap-2.5 w-full h-[3cm] min-h-[56px] max-h-[3cm] rounded-2xl px-3 text-left transition active:scale-[0.98]"
+                >
+                    <span class="promo-banner__icon flex items-center justify-center w-9 h-9 rounded-xl bg-white/20 flex-shrink-0">
+                        <i class="lab lab-offers text-white text-lg"></i>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-sm font-semibold text-white leading-tight truncate">
+                            {{ $t('label.campaign_banner_title') }}
+                        </span>
+                        <span class="block text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                            {{ $t('label.campaign_banner_subtitle') }}
+                        </span>
+                    </span>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center justify-end gap-3 w-full mt-2 lg:flex-row lg:w-fit lg:mt-0 lg:ml-auto">
                 <form @submit.prevent="search"
                     class="header-search-group group flex items-center justify-center border border-solid gap-2 px-2 w-full lg:w-52 h-8 rounded-3xl transition border-[#EFF0F6] bg-[#EFF0F6] focus-within:bg-white focus-within:border-primary relative z-10">
                     <button type="submit" class="header-search-submit">
@@ -338,6 +376,12 @@ export default {
         currencyFormat(amount, decimal, currency, position) {
             return appService.currencyFormat(amount, decimal, currency, position);
         },
+        openCashbackBanner: function () {
+            window.dispatchEvent(new CustomEvent('open-cashback-modal'));
+        },
+        openCampaignBanner: function () {
+            window.dispatchEvent(new CustomEvent('open-campaign-modal'));
+        },
         search: function () {
             if (typeof this.searchItem !== "undefined" && this.searchItem !== "") {
                 if (this.isOnlineOrder) {
@@ -386,3 +430,17 @@ export default {
     }
 }
 </script>
+
+<style scoped>
+.promo-banner--cashback {
+    background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+    box-shadow: 0 6px 16px rgba(234, 88, 12, 0.22);
+}
+.promo-banner--campaign {
+    background: linear-gradient(135deg, #1e293b 0%, #312e81 100%);
+    box-shadow: 0 6px 16px rgba(30, 41, 59, 0.22);
+}
+.promo-banner:hover {
+    filter: brightness(1.04);
+}
+</style>

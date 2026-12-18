@@ -182,7 +182,7 @@ export default {
             itemsLocal: [],
             category: {
                 id: 0,
-                name: this.$t('label.all') + ' ' + this.$t('label.items')
+                name: this.$t('label.all_items')
             },
             categoryProps: {
                 search: {

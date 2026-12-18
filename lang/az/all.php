@@ -9,6 +9,7 @@ return [
         'unlimited'        => 'Limitsiz',
         'service_type'     => 'Xidmət Növü',
         'order_type'       => 'Sifariş Növü',
+        'all_items'        => 'Bütün məhsullar',
     ],
     'message' => [
         'outside_service_radius' => 'Çatdırılma məkanınız xidmət radiusundan kənardadır',

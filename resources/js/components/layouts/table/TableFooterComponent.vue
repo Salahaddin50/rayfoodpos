@@ -137,6 +137,9 @@
                 <h3 class="capitalize text-lg font-medium text-center mt-2 mb-4">
                     {{ $t('button.install_app') }}
                 </h3>
+                <p v-if="installRequiredForPromo" class="text-sm text-primary font-medium text-center mb-3">
+                    {{ $t('message.pwa_required_for_promo') }}
+                </p>
                 <p class="text-sm text-gray-700 whitespace-pre-line">
                     {{ installInstructions }}
                 </p>
@@ -605,6 +608,8 @@ export default {
             },
             deferredPrompt: null,
             showInstallButton: false,
+            installRequiredForPromo: false,
+            pendingPromoAction: null,
             trackForm: {
                 prefix: '+994',
                 number: ''
@@ -719,7 +724,8 @@ export default {
             }
             return this.$t('message.pwa_install_instructions');
         },
-        openInstallModal: function () {
+        openInstallModal: function (requiredForPromo = false) {
+            this.installRequiredForPromo = !!requiredForPromo;
             const modalTarget = this.$refs.installAppModal;
             if (modalTarget) {
                 modalTarget.classList.add("active");
@@ -731,6 +737,36 @@ export default {
             if (modalTarget) {
                 modalTarget.classList.remove("active");
                 document.body.style.overflowY = "";
+            }
+            this.installRequiredForPromo = false;
+        },
+        /**
+         * Promo banners (cashback/campaigns) only work inside the installed PWA.
+         * If the browser tab is not standalone, force the same install flow as the footer link.
+         */
+        requirePwaThen: function (action) {
+            if (this.isStandalone) {
+                if (action === 'campaign') {
+                    this.openCampaignModal();
+                } else if (action === 'cashback') {
+                    this.openCashbackModal();
+                }
+                return;
+            }
+
+            this.pendingPromoAction = action;
+            this.installApp(true);
+        },
+        runPendingPromoAction: function () {
+            const action = this.pendingPromoAction;
+            this.pendingPromoAction = null;
+            if (!action || !this.isStandalone) {
+                return;
+            }
+            if (action === 'campaign') {
+                this.openCampaignModal();
+            } else if (action === 'cashback') {
+                this.openCashbackModal();
             }
         },
         getPageRoute: function (pageSlug) {
@@ -835,11 +871,14 @@ export default {
                 return `/online/order/${order.branch_id}/${order.id}`;
             }
         },
-        installApp: function () {
+        installApp: function (requiredForPromo = false) {
             const promptEvent = this.getDeferredPrompt();
             if (promptEvent) {
                 // Keep a local reference too (useful if component logic relies on it)
                 this.deferredPrompt = promptEvent;
+                if (requiredForPromo) {
+                    this.installRequiredForPromo = true;
+                }
                 // Show the install prompt - this starts the installation process
                 promptEvent.prompt();
                 
@@ -847,8 +886,15 @@ export default {
                 promptEvent.userChoice.then((choiceResult) => {
                     if (choiceResult.outcome === 'accepted') {
                         console.log('User accepted the install prompt');
+                        // App usually opens as PWA after install; keep pending action if already standalone.
+                        this.$nextTick(() => this.runPendingPromoAction());
                     } else {
                         console.log('User dismissed the install prompt');
+                        this.pendingPromoAction = null;
+                        // Still show instructions so install remains mandatory for promo banners.
+                        if (requiredForPromo) {
+                            this.openInstallModal(true);
+                        }
                     }
                     // Clear the deferred prompt so it can only be used once
                     this.deferredPrompt = null;
@@ -857,10 +903,13 @@ export default {
                     console.error('Error showing install prompt:', error);
                     this.deferredPrompt = null;
                     window.__deferredPwaPrompt = null;
+                    if (requiredForPromo) {
+                        this.openInstallModal(true);
+                    }
                 });
             } else {
                 // Fallback for mobile browsers (notably iOS) where beforeinstallprompt never fires.
-                this.openInstallModal();
+                this.openInstallModal(requiredForPromo);
             }
         },
         // Campaign methods
@@ -1339,13 +1388,29 @@ export default {
         // Sync from global prompt if it was captured before this component mounted.
         this.deferredPrompt = window.__deferredPwaPrompt || null;
 
-        // Listen for app installed event
-        window.addEventListener('appinstalled', () => {
+        // Header promo banners: require installed PWA first, then open join modals
+        this._onOpenCampaignModal = () => this.requirePwaThen('campaign');
+        this._onOpenCashbackModal = () => this.requirePwaThen('cashback');
+        this._onAppInstalled = () => {
             this.deferredPrompt = null;
             window.__deferredPwaPrompt = null;
             this.showInstallButton = false;
-            console.log('PWA was installed');
-        });
+            this.$nextTick(() => this.runPendingPromoAction());
+        };
+        window.addEventListener('open-campaign-modal', this._onOpenCampaignModal);
+        window.addEventListener('open-cashback-modal', this._onOpenCashbackModal);
+        window.addEventListener('appinstalled', this._onAppInstalled);
+    },
+    beforeUnmount() {
+        if (this._onOpenCampaignModal) {
+            window.removeEventListener('open-campaign-modal', this._onOpenCampaignModal);
+        }
+        if (this._onOpenCashbackModal) {
+            window.removeEventListener('open-cashback-modal', this._onOpenCashbackModal);
+        }
+        if (this._onAppInstalled) {
+            window.removeEventListener('appinstalled', this._onAppInstalled);
+        }
     }
 }
 </script>
