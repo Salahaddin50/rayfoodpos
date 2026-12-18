@@ -140,7 +140,7 @@ class NotificationController extends AdminController
         ];
 
         try {
-            $this->firebaseService->sendNotification($data, $tokens, 'customer-broadcast');
+            $result = $this->firebaseService->sendNotification($data, $tokens, 'customer-broadcast');
         } catch (\Throwable $e) {
             return new JsonResponse([
                 'status'  => false,
@@ -148,10 +148,25 @@ class NotificationController extends AdminController
             ], 500);
         }
 
+        $success = (int) ($result['success'] ?? 0);
+        $failed  = (int) ($result['failed'] ?? 0);
+
+        if ($success < 1) {
+            return new JsonResponse([
+                'status'  => false,
+                'message' => 'Send failed for all devices (' . $failed . '). Check Firebase settings and ask customers to reopen the installed app and allow notifications.',
+                'count'   => count($tokens),
+                'success' => $success,
+                'failed'  => $failed,
+            ], 422);
+        }
+
         return new JsonResponse([
             'status'  => true,
-            'message' => 'Notification queued to ' . count($tokens) . ' customer device(s).',
+            'message' => "Sent to {$success} device(s)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
             'count'   => count($tokens),
+            'success' => $success,
+            'failed'  => $failed,
         ]);
     }
 }

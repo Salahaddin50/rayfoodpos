@@ -18,8 +18,10 @@ class FirebaseService
     public $filePath;
     private $invalidTokens = [];
 
-    public function sendNotification($data, $fcmTokens, $topicName): void
+    public function sendNotification($data, $fcmTokens, $topicName): array
     {
+        $successCount = 0;
+        $failureCount = 0;
 
         try {
             $notification = Settings::group('notification')->all();
@@ -32,14 +34,11 @@ class FirebaseService
                 'Authorization' => 'Bearer ' . $accessToken,
                 'Content-Type'  => 'application/json',
             ];
-            
-            $successCount = 0;
-            $failureCount = 0;
 
             foreach ($fcmTokens as $fcmToken) {
 
                 // FCM data values must be strings; include url for notification click
-                $targetUrl = !empty($data->url) ? (string) $data->url : '/admin/table-orders';
+                $targetUrl = !empty($data->url) ? (string) $data->url : '/online';
                 $notificationPayload = [
                     'title' => (string) ($data->title ?? ''),
                     'body' => (string) ($data->description ?? ''),
@@ -59,12 +58,15 @@ class FirebaseService
                         ],
                         'webpush' => [
                             'headers' => ['Urgency' => 'high'],
+                            'fcm_options' => [
+                                'link' => $targetUrl,
+                            ],
                         ],
                     ],
                 ];
 
                 try {
-                    $response = $client->post($fcmUrl, [
+                    $client->post($fcmUrl, [
                         'headers' => $headers,
                         "body"    => json_encode($payload)
                     ]);
@@ -133,7 +135,15 @@ class FirebaseService
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);
+            throw $e;
         }
+
+        return [
+            'total'           => count($fcmTokens),
+            'success'         => $successCount,
+            'failed'          => $failureCount,
+            'invalid_removed' => count($this->invalidTokens),
+        ];
     }
     
     /**

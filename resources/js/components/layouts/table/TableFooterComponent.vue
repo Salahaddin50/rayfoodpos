@@ -50,6 +50,14 @@
                         <a v-if="!isPwaInstalled" href="#" @click.prevent="installApp" class="text-sm capitalize text-gray-600 hover:text-primary transition-colors">
                             {{ $t('button.install_app') }}
                         </a>
+                        <a
+                            v-if="isOnlineOrder && isPwaInstalled && showEnableNotifications"
+                            href="#"
+                            @click.prevent="enableCustomerNotifications"
+                            class="text-sm capitalize text-primary font-medium hover:text-primary-dark transition-colors"
+                        >
+                            {{ $t('button.enable_notifications') }}
+                        </a>
                     </div>
                 </div>
                 <nav v-if="pages.length > 0" class="flex flex-wrap items-center gap-6">
@@ -711,6 +719,7 @@ export default {
             pwaInstalledFlag: false,
             customerPushRegistering: false,
             customerPushRegistered: false,
+            showEnableNotifications: false,
             trackForm: {
                 prefix: '+994',
                 number: ''
@@ -883,29 +892,74 @@ export default {
                 s.notification_fcm_public_vapid_key
             );
         },
-        registerCustomerPushIfReady: async function () {
-            if (!this.isOnlineOrder || !this.isPwaInstalled) return;
-            if (this.customerPushRegistering || this.customerPushRegistered) return;
-            if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
-            if (!this.isCustomerPushConfigured()) return;
+        refreshEnableNotificationsVisibility: function () {
+            if (!this.isOnlineOrder || !this.isPwaInstalled) {
+                this.showEnableNotifications = false;
+                return;
+            }
+            if (!('Notification' in window)) {
+                this.showEnableNotifications = false;
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                this.showEnableNotifications = false;
+                return;
+            }
+            this.showEnableNotifications = !this.customerPushRegistered || Notification.permission !== 'granted';
+        },
+        enableCustomerNotifications: async function () {
+            // Must be called from a user tap so browsers allow the permission prompt.
+            const ok = await this.registerCustomerPushIfReady(true);
+            if (ok) {
+                alert(this.$t('message.notifications_enabled') || 'Notifications enabled. You can receive offers now.');
+            } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+                alert(this.$t('message.notifications_blocked') || 'Notifications are blocked. Allow them in your phone settings for this app.');
+            } else {
+                alert(this.$t('message.notifications_enable_failed') || 'Could not enable notifications. Open the installed app and try again.');
+            }
+        },
+        registerCustomerPushIfReady: async function (forcePermission = false) {
+            if (!this.isOnlineOrder || !this.isPwaInstalled) return false;
+            if (this.customerPushRegistering) return false;
+            if (this.customerPushRegistered && !forcePermission && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                this.refreshEnableNotificationsVisibility();
+                return true;
+            }
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
+            if (!this.isCustomerPushConfigured()) {
+                this.refreshEnableNotificationsVisibility();
+                return false;
+            }
 
             try {
                 const supported = await isSupported();
-                if (!supported) return;
+                if (!supported) {
+                    this.refreshEnableNotificationsVisibility();
+                    return false;
+                }
             } catch (e) {
-                return;
+                return false;
             }
 
-            // Only auto-register when permission already granted, or when running as installed PWA.
-            // Asking for permission outside a gesture can fail on some browsers.
-            if (Notification.permission === 'denied') return;
-            if (Notification.permission === 'default' && !this.isStandalone) return;
+            if (Notification.permission === 'denied') {
+                this.refreshEnableNotificationsVisibility();
+                return false;
+            }
+
+            // Auto path: only continue if already granted, unless user tapped Enable.
+            if (!forcePermission && Notification.permission !== 'granted') {
+                this.refreshEnableNotificationsVisibility();
+                return false;
+            }
 
             this.customerPushRegistering = true;
             try {
                 if (Notification.permission !== 'granted') {
                     const permission = await Notification.requestPermission();
-                    if (permission !== 'granted') return;
+                    if (permission !== 'granted') {
+                        this.refreshEnableNotificationsVisibility();
+                        return false;
+                    }
                 }
 
                 const s = this.setting;
@@ -947,7 +1001,10 @@ export default {
                     vapidKey,
                     serviceWorkerRegistration: registration,
                 });
-                if (!token) return;
+                if (!token) {
+                    this.refreshEnableNotificationsVisibility();
+                    return false;
+                }
 
                 let whatsapp = null;
                 try {
@@ -963,8 +1020,12 @@ export default {
 
                 this.customerPushRegistered = true;
                 try { localStorage.setItem('customer-push-token', token.substring(0, 24)); } catch (e) { /* ignore */ }
+                this.refreshEnableNotificationsVisibility();
+                return true;
             } catch (err) {
                 console.warn('Customer push registration failed:', err?.message || err);
+                this.refreshEnableNotificationsVisibility();
+                return false;
             } finally {
                 this.customerPushRegistering = false;
             }
@@ -972,7 +1033,8 @@ export default {
         markPwaInstalled: function () {
             this.pwaInstalledFlag = true;
             try { localStorage.setItem('pwa-app-installed', '1'); } catch (e) { /* ignore */ }
-            this.$nextTick(() => this.registerCustomerPushIfReady());
+            this.refreshEnableNotificationsVisibility();
+            this.$nextTick(() => this.registerCustomerPushIfReady(false));
         },
         detectInstalledPwa: async function () {
             if (this.isStandalone) {
@@ -1705,7 +1767,10 @@ export default {
         if (this.isStandalone) {
             this.markPwaInstalled();
         } else if (this.isPwaInstalled) {
-            this.$nextTick(() => this.registerCustomerPushIfReady());
+            this.refreshEnableNotificationsVisibility();
+            this.$nextTick(() => this.registerCustomerPushIfReady(false));
+        } else {
+            this.refreshEnableNotificationsVisibility();
         }
 
         // Header promo banners: mandatory install modal first, then join.
@@ -1719,7 +1784,8 @@ export default {
             this.closeInstallModal();
             this.$nextTick(() => {
                 this.runPendingPromoAction(true);
-                this.registerCustomerPushIfReady();
+                this.refreshEnableNotificationsVisibility();
+                this.registerCustomerPushIfReady(false);
             });
         };
         // If the user installs / opens the installed app and comes back, unlock join.

@@ -30,7 +30,7 @@ self.addEventListener('push', (event) => {
         requireInteraction: true,
         tag: 'order-notification-' + Date.now(),
         data: {
-            url: payload.data?.url || '/admin/table-orders',
+            url: payload.data?.url || '/online',
             topicName: payload.data?.topicName || payload.data?.topicname
         }
     };
@@ -54,7 +54,7 @@ self.addEventListener('message', (event) => {
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 
-    const urlToOpen = event.notification.data?.url || '/admin/table-orders';
+    const urlToOpen = event.notification.data?.url || '/online';
     const fullUrl = new URL(urlToOpen, self.location.origin).href;
 
     event.waitUntil(
