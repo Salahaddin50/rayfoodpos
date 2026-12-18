@@ -55,21 +55,23 @@
                 </div>
             </div>
 
-            <!-- Promo banners: cashback (left) + campaigns (right), half width each -->
-            <div class="w-full grid grid-cols-2 gap-2 mt-3 lg:order-last lg:mt-2">
+            <!-- Promo banners: cashback (left) + campaigns (right), half width each.
+                 Mockup proportion: 187 x 56 per banner, 13px gap between them. -->
+            <div class="w-full grid grid-cols-2 gap-3 mt-3 lg:order-last lg:mt-2">
                 <button
                     type="button"
                     @click.prevent="openCashbackBanner"
-                    class="promo-banner promo-banner--cashback flex items-center gap-2.5 w-full h-[3cm] min-h-[56px] max-h-[3cm] rounded-2xl px-3 text-left transition active:scale-[0.98]"
+                    class="promo-banner promo-banner--cashback relative overflow-hidden flex items-center gap-3 w-full aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
                 >
-                    <span class="promo-banner__icon flex items-center justify-center w-9 h-9 rounded-xl bg-white/20 flex-shrink-0">
-                        <i class="lab lab-cash text-white text-lg"></i>
+                    <span class="promo-banner__deco" aria-hidden="true"></span>
+                    <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/20 flex-shrink-0">
+                        <i class="fa-solid fa-wallet text-white text-[17px]"></i>
                     </span>
-                    <span class="min-w-0">
-                        <span class="block text-sm font-semibold text-white leading-tight truncate">
+                    <span class="relative min-w-0">
+                        <span class="block text-base font-bold text-white leading-[1.15] truncate">
                             {{ $t('label.cashback_banner_title') }}
                         </span>
-                        <span class="block text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                        <span class="block text-[13px] text-white/85 leading-[1.2] truncate mt-[3px]">
                             {{ $t('label.cashback_banner_subtitle') }}
                         </span>
                     </span>
@@ -77,16 +79,17 @@
                 <button
                     type="button"
                     @click.prevent="openCampaignBanner"
-                    class="promo-banner promo-banner--campaign flex items-center gap-2.5 w-full h-[3cm] min-h-[56px] max-h-[3cm] rounded-2xl px-3 text-left transition active:scale-[0.98]"
+                    class="promo-banner promo-banner--campaign relative overflow-hidden flex items-center gap-3 w-full aspect-[187/56] lg:aspect-auto lg:h-16 rounded-[14px] pl-3 pr-2 text-left transition active:scale-[0.98]"
                 >
-                    <span class="promo-banner__icon flex items-center justify-center w-9 h-9 rounded-xl bg-white/20 flex-shrink-0">
-                        <i class="lab lab-offers text-white text-lg"></i>
+                    <span class="promo-banner__deco" aria-hidden="true"></span>
+                    <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/15 flex-shrink-0">
+                        <i class="fa-solid fa-gift text-white text-[17px]"></i>
                     </span>
-                    <span class="min-w-0">
-                        <span class="block text-sm font-semibold text-white leading-tight truncate">
+                    <span class="relative min-w-0">
+                        <span class="block text-base font-bold text-white leading-[1.15] truncate">
                             {{ $t('label.campaign_banner_title') }}
                         </span>
-                        <span class="block text-[11px] text-white/90 leading-tight truncate mt-0.5">
+                        <span class="block text-[13px] text-white/85 leading-[1.2] truncate mt-[3px]">
                             {{ $t('label.campaign_banner_subtitle') }}
                         </span>
                     </span>
@@ -432,13 +435,26 @@ export default {
 </script>
 
 <style scoped>
+/* Colors sampled from the mockup: orange #cd7b27 -> #e9ae5c, navy #171b38 -> #262856 */
 .promo-banner--cashback {
-    background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
-    box-shadow: 0 6px 16px rgba(234, 88, 12, 0.22);
+    background: linear-gradient(90deg, #cd7b27 0%, #db9040 48%, #e9ae5c 100%);
+    box-shadow: 0 4px 12px rgba(205, 123, 39, 0.25);
 }
 .promo-banner--campaign {
-    background: linear-gradient(135deg, #1e293b 0%, #312e81 100%);
-    box-shadow: 0 6px 16px rgba(30, 41, 59, 0.22);
+    background: linear-gradient(90deg, #171b38 0%, #1c1f47 55%, #262856 100%);
+    box-shadow: 0 4px 12px rgba(23, 27, 56, 0.25);
+}
+/* Faint large circle watermark on the right edge, as in the mockup */
+.promo-banner__deco {
+    position: absolute;
+    right: -34px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 110px;
+    height: 110px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
 }
 .promo-banner:hover {
     filter: brightness(1.04);
