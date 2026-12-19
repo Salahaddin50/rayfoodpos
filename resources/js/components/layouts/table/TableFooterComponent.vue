@@ -153,7 +153,7 @@
                     </div>
                     <button type="submit" :disabled="trackLoading.isActive" 
                         class="w-full rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                        {{ trackLoading.isActive ? $t('button.loading') : $t('button.search') }}
+                        {{ trackLoading.isActive ? $t('button.loading') : $t('button.check') }}
                     </button>
                 </form>
 
@@ -269,7 +269,7 @@
                         </div>
                         <button type="submit" :disabled="campaignLoading.isActive" 
                             class="w-full rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                            {{ campaignLoading.isActive ? $t('button.loading') : $t('button.search') }}
+                            {{ campaignLoading.isActive ? $t('button.loading') : $t('button.check') }}
                         </button>
                     </form>
                 </div>
@@ -592,7 +592,7 @@
                         </div>
                         <button type="submit" :disabled="cashbackLoading.isActive"
                             class="w-full rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                            {{ cashbackLoading.isActive ? $t('button.loading') : $t('button.search') }}
+                            {{ cashbackLoading.isActive ? $t('button.loading') : $t('button.check') }}
                         </button>
                     </form>
                 </div>
