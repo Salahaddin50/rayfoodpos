@@ -395,6 +395,25 @@
                         <p class="text-sm text-gray-600">{{ $t('message.no_campaigns_available') }}</p>
                     </div>
                 </div>
+
+                <div v-if="hasSearchedCampaign" class="mt-5 border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
+                        <h5 class="text-xs font-semibold text-gray-800">{{ $t('label.campaign_branch_history') }}</h5>
+                    </div>
+                    <div class="max-h-44 overflow-y-auto">
+                        <div v-if="campaignHistory.length" class="divide-y divide-gray-100">
+                            <div v-for="activity in campaignHistory" :key="'ch-' + activity.id" class="px-3 py-2">
+                                <p class="text-xs font-medium text-gray-800 capitalize">{{ campaignActivityTypeLabel(activity.type) }}</p>
+                                <p class="text-[11px] text-gray-500 mt-0.5">
+                                    {{ activity.created_at }}
+                                    <span v-if="activity.campaign_name"> · {{ activity.campaign_name }}</span>
+                                    <span v-if="activity.note"> · {{ activity.note }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">{{ $t('message.no_campaign_activities') }}</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -655,6 +674,30 @@
                         <p class="text-sm text-gray-600">{{ $t('message.no_cashbacks_available') }}</p>
                     </div>
                 </div>
+
+                <div v-if="hasSearchedCashback" class="mt-5 border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
+                        <h5 class="text-xs font-semibold text-gray-800">{{ $t('label.cashback_branch_history') }}</h5>
+                    </div>
+                    <div class="max-h-44 overflow-y-auto">
+                        <div v-if="cashbackHistory.length" class="divide-y divide-gray-100">
+                            <div v-for="activity in cashbackHistory" :key="'bh-' + activity.id" class="px-3 py-2 flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-medium text-gray-800 capitalize">{{ cashbackActivityTypeLabel(activity.type) }}</p>
+                                    <p class="text-[11px] text-gray-500 mt-0.5">
+                                        {{ activity.created_at }}
+                                        <span v-if="activity.cashback_name"> · {{ activity.cashback_name }}</span>
+                                        <span v-if="activity.note"> · {{ activity.note }}</span>
+                                    </p>
+                                </div>
+                                <p class="text-xs font-semibold flex-shrink-0" :class="activity.amount > 0 ? 'text-green-600' : (activity.amount < 0 ? 'text-red-600' : 'text-gray-600')">
+                                    {{ formatCashbackActivityAmount(activity.amount) }}
+                                </p>
+                            </div>
+                        </div>
+                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">{{ $t('message.no_cashback_activities') }}</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -807,6 +850,7 @@ export default {
             userCampaignId: null, // Campaign the user has joined
             hasSearchedCampaign: false, // Whether user has clicked Search
             expandedCampaignId: null, // Campaign card info toggle
+            campaignHistory: [],
             // Cashback data
             cashbacks: [],
             cashbackForm: {
@@ -821,6 +865,7 @@ export default {
             userCashbackId: null,
             hasSearchedCashback: false,
             expandedCashbackId: null,
+            cashbackHistory: [],
         }
     },
     computed: {
@@ -1508,6 +1553,7 @@ export default {
             this.showProgressModal = false;
             this.userCampaignId = null;
             this.hasSearchedCampaign = false;
+            this.campaignHistory = [];
             this.loadCampaigns();
             
             const modalTarget = this.$refs.campaignModal;
@@ -1642,6 +1688,7 @@ export default {
                     this.userCampaignId = null;
                     console.log('No campaign found for this user');
                 }
+                this.campaignHistory = (response.data.data && response.data.data.activities) ? response.data.data.activities : [];
                 this.hasSearchedCampaign = true;
                 this.campaignLoading.isActive = false;
                 
@@ -1747,6 +1794,7 @@ export default {
                     this.userCampaignId = Number(campaign.id);
                     this.rememberWhatsapp(normalizedNumber);
                     this.campaignLoading.isActive = false;
+                    this.checkUserCampaign();
                 } else {
                     alert(response.data.message || 'Failed to join campaign');
                     this.campaignLoading.isActive = false;
@@ -1779,6 +1827,7 @@ export default {
             this.userCashbackId = null;
             this.hasSearchedCashback = false;
             this.expandedCashbackId = null;
+            this.cashbackHistory = [];
             this.loadCashbacks();
 
             const modalTarget = this.$refs.cashbackModal;
@@ -1872,6 +1921,7 @@ export default {
                 } else {
                     this.userCashbackId = null;
                 }
+                this.cashbackHistory = (response.data.data && response.data.data.activities) ? response.data.data.activities : [];
                 this.hasSearchedCashback = true;
                 this.cashbackLoading.isActive = false;
             }).catch((error) => {
@@ -1958,6 +2008,7 @@ export default {
                     this.userCashbackId = Number(cashback.id);
                     this.rememberWhatsapp(normalizedNumber);
                     this.cashbackLoading.isActive = false;
+                    this.checkUserCashback();
                 } else {
                     alert(response.data.message || 'Failed to join cashback');
                     this.cashbackLoading.isActive = false;
@@ -2052,6 +2103,8 @@ export default {
         window.addEventListener('focus', this._onPushVisibility);
         window.addEventListener('open-campaign-modal', this._onOpenCampaignModal);
         window.addEventListener('open-cashback-modal', this._onOpenCashbackModal);
+        this._onOpenTrackOrderModal = () => this.trackOrder();
+        window.addEventListener('open-track-order-modal', this._onOpenTrackOrderModal);
         window.addEventListener('appinstalled', this._onAppInstalled);
         document.addEventListener('visibilitychange', this._onPromoVisibility);
         window.addEventListener('focus', this._onPromoVisibility);
@@ -2066,6 +2119,9 @@ export default {
         }
         if (this._onOpenCashbackModal) {
             window.removeEventListener('open-cashback-modal', this._onOpenCashbackModal);
+        }
+        if (this._onOpenTrackOrderModal) {
+            window.removeEventListener('open-track-order-modal', this._onOpenTrackOrderModal);
         }
         if (this._onAppInstalled) {
             window.removeEventListener('appinstalled', this._onAppInstalled);

@@ -683,6 +683,7 @@ class OrderService
                                 $ordersQuery = Order::withoutGlobalScopes([\App\Models\Scopes\BranchScope::class])
                                     ->where('branch_id', $request->branch_id)
                                     ->where('whatsapp_number', $normalizedWhatsApp)
+                                    ->where('payment_status', PaymentStatus::PAID)
                                     ->whereIn('status', $completedStatuses);
 
                                 // IMPORTANT: Only count orders placed AFTER user joined the campaign
@@ -886,84 +887,10 @@ class OrderService
                 $this->order->save();
             });
 
-            // Mark campaign as completed if user redeemed a free item
-            if ($this->order->campaign_redeem_free_item_id && $this->order->campaign_id) {
-                $normalizedWhatsApp = WhatsAppNormalizer::normalize($this->order->whatsapp_number ?? '');
-                
-                if ($normalizedWhatsApp) {
-                    try {
-                        // Record completion
-                        \App\Models\CampaignCompletion::create([
-                            'campaign_id'    => $this->order->campaign_id,
-                            'branch_id'      => $this->order->branch_id,
-                            'whatsapp'       => $normalizedWhatsApp,
-                            'completed_at'   => now(),
-                            'final_order_id' => $this->order->id,
-                        ]);
-
-                        // Remove user from campaign (they completed it)
-                        $onlineUser = \App\Models\OnlineUser::withoutGlobalScopes()
-                            ->where('branch_id', $this->order->branch_id)
-                            ->where('whatsapp', $normalizedWhatsApp)
-                            ->where('campaign_id', $this->order->campaign_id)
-                            ->first();
-
-                        if ($onlineUser) {
-                            \App\Models\CampaignActivity::log(
-                                $onlineUser,
-                                \App\Models\CampaignActivity::TYPE_COMPLETE,
-                                \App\Models\CampaignActivity::SOURCE_SYSTEM,
-                                'Completed via free item redeem on order #' . ($this->order->order_serial_no ?? $this->order->id),
-                                (int) $this->order->campaign_id,
-                                (int) $this->order->id
-                            );
-
-                            $onlineUser->update([
-                                'campaign_id'        => null,
-                                'campaign_joined_at' => null,
-                            ]);
-                        }
-
-                        \Log::info('Campaign completed and user unlinked', [
-                            'campaign_id' => $this->order->campaign_id,
-                            'whatsapp'    => $normalizedWhatsApp,
-                            'order_id'    => $this->order->id,
-                        ]);
-                    } catch (\Exception $e) {
-                        \Log::warning('Failed to mark campaign as completed: ' . $e->getMessage());
-                        // Don't fail the order if campaign completion tracking fails
-                    }
-                }
-            }
-
-            // Persist WhatsApp/location into online_users for quick lookup in Admin → Users → Online Users.
-            // Includes dining-table orders as well if whatsapp_number is provided.
+            // Persist WhatsApp/location into online_users. Cashback and campaign
+            // progress are applied only when payment_status is paid.
             app(OnlineUserService::class)->upsertFromOrder($this->order);
-
-            // Log campaign order activity when this order is linked to a campaign.
-            if ($this->order->campaign_id) {
-                try {
-                    $wa = WhatsAppNormalizer::normalize($this->order->whatsapp_number ?? '');
-                    if ($wa !== '') {
-                        $campaignUser = OnlineUser::withoutGlobalScopes()
-                            ->where('branch_id', $this->order->branch_id)
-                            ->where('whatsapp', $wa)
-                            ->first();
-                        if ($campaignUser) {
-                            \App\Models\CampaignActivity::log(
-                                $campaignUser,
-                                \App\Models\CampaignActivity::TYPE_ORDER,
-                                \App\Models\CampaignActivity::SOURCE_SYSTEM,
-                                'Order #' . ($this->order->order_serial_no ?? $this->order->id) . ' counted for campaign',
-                                (int) $this->order->campaign_id,
-                                (int) $this->order->id
-                            );
-                        }
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning('Campaign order activity log failed: ' . $e->getMessage());
-                }
-            }
+            app(OnlineUserService::class)->applyPaidOrderRewards($this->order);
             
             // Dispatch notifications after transaction commits to prevent checkout failure when notification services fail.
             // IMPORTANT: Some providers (e.g., Twilio) can throw TypeError (which is not an Exception), so we catch Throwable.
@@ -1095,12 +1022,12 @@ class OrderService
             $order->payment_status = $request->payment_status;
             $order->save();
 
-            // If payment becomes paid, ensure cashback is credited (idempotent).
+            // Cashback and campaign progress are estimated only after payment is paid.
             if ((int) $order->payment_status === PaymentStatus::PAID) {
                 try {
-                    app(OnlineUserService::class)->applyCashbackFromOrder($order);
+                    app(OnlineUserService::class)->upsertFromOrder($order);
                 } catch (\Throwable $e) {
-                    Log::warning('Cashback on payment status change failed: ' . $e->getMessage());
+                    Log::warning('Promo rewards on payment status change failed: ' . $e->getMessage());
                 }
             }
 

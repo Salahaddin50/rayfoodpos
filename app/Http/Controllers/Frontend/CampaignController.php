@@ -423,7 +423,7 @@ class CampaignController extends Controller
                                     'category_name' => $campaign->freeItem->category->name ?? null,
                                 ] : null,
                                 'activities'         => $completedUser
-                                    ? CampaignActivity::listForOnlineUser((int) $completedUser->id, 50)
+                                    ? CampaignActivity::listForOnlineUser((int) $completedUser->id, 200)
                                     : [],
                             ],
                         ]);
@@ -435,10 +435,20 @@ class CampaignController extends Controller
                     ]);
                 }
 
-                // No active campaign and no completed campaign found
+                // No active campaign and no completed campaign found.
+                $historyUser = OnlineUser::withoutGlobalScopes()
+                    ->where('branch_id', $request->branch_id)
+                    ->where('whatsapp', $whatsapp)
+                    ->first();
+
                 return response()->json([
                     'status' => true,
-                    'data'   => null,
+                    'data'   => [
+                        'campaign_id' => null,
+                        'activities'  => $historyUser
+                            ? CampaignActivity::listForOnlineUser((int) $historyUser->id, 200)
+                            : [],
+                    ],
                 ]);
             }
 
@@ -484,12 +494,12 @@ class CampaignController extends Controller
                         'type'           => 'percentage',
                         'discount_value' => (float) $campaign->discount_value,
                         'message'        => 'Please approach the branch for your discount.',
-                        'activities'     => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 50),
+                        'activities'     => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
                     ],
                 ]);
             }
 
-            // Count PAID/COMPLETED orders within campaign period
+            // Count only orders whose payment status is paid, within the campaign period
             // Include: ACCEPT (4), PREPARING (7), PREPARED (8), OUT_FOR_DELIVERY (10), DELIVERED (13)
             $completedStatuses = [
                 OrderStatus::ACCEPT,
@@ -506,6 +516,7 @@ class CampaignController extends Controller
                     $query->where('whatsapp_number', 'LIKE', '%' . substr($whatsapp, -9))
                         ->orWhere('whatsapp_number', $whatsapp);
                 })
+                ->where('payment_status', \App\Enums\PaymentStatus::PAID)
                 ->whereIn('status', $completedStatuses);
 
             // IMPORTANT: Only count orders placed AFTER user joined the campaign
@@ -634,7 +645,7 @@ class CampaignController extends Controller
                     ] : null,
                     'is_complete'        => $progressForRewards >= $requiredPurchases,
                     'is_completed'       => $isCompleted, // Check completion record
-                    'activities'         => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 50),
+                    'activities'         => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
                 ],
             ]);
         } catch (ValidationException $exception) {

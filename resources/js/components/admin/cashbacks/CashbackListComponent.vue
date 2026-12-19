@@ -112,6 +112,39 @@
                 </div>
             </div>
         </div>
+
+        <div class="db-card mt-4">
+            <div class="db-card-header border-none">
+                <h3 class="db-card-title">{{ $t('label.cashback_branch_history') }}</h3>
+            </div>
+            <div class="overflow-x-auto max-h-[480px]">
+                <table v-if="branchActivities.length" class="w-full text-sm">
+                    <thead class="bg-white sticky top-0">
+                        <tr class="text-left text-gray-500 border-b">
+                            <th class="px-4 py-2 font-medium">{{ $t('label.date') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.whatsapp_number') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.name') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.type') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.amount') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.balance') }}</th>
+                            <th class="px-4 py-2 font-medium">{{ $t('label.note') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="activity in branchActivities" :key="activity.id" class="border-b border-gray-100 last:border-0">
+                            <td class="px-4 py-2 whitespace-nowrap text-gray-600">{{ activity.created_at }}</td>
+                            <td class="px-4 py-2 whitespace-nowrap text-gray-700">{{ activity.whatsapp || '-' }}</td>
+                            <td class="px-4 py-2 text-gray-700">{{ activity.cashback_name || '-' }}</td>
+                            <td class="px-4 py-2 capitalize">{{ activity.type }}</td>
+                            <td class="px-4 py-2">{{ formatAmount(activity.amount) }}</td>
+                            <td class="px-4 py-2">{{ Number(activity.balance_after || 0).toFixed(2) }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ activity.note || '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p v-else class="text-sm text-gray-500 px-4 py-6">{{ $t('message.no_cashback_activities') }}</p>
+            </div>
+        </div>
     </div>
 </template>
 <script>
@@ -150,6 +183,7 @@ export default {
             loading: {
                 isActive: false,
             },
+            branchActivities: [],
             enums: {
                 statusEnum: statusEnum,
                 statusEnumArray: {
@@ -181,6 +215,7 @@ export default {
     },
     mounted() {
         this.list();
+        this.loadBranchActivities();
     },
     computed: {
         cashbacks: function () {
@@ -245,6 +280,20 @@ export default {
                 .catch((err) => {
                     alertService.error(err.response.data.message);
                 });
+        },
+        formatAmount: function (amount) {
+            const value = Number(amount || 0);
+            const formatted = Math.abs(value).toFixed(2);
+            if (value > 0) return '+' + formatted;
+            if (value < 0) return '-' + formatted;
+            return formatted;
+        },
+        loadBranchActivities: function () {
+            this.$store.dispatch('cashback/branchActivities').then((res) => {
+                this.branchActivities = res?.data?.data || [];
+            }).catch(() => {
+                this.branchActivities = [];
+            });
         },
         destroy: function (id) {
             appService

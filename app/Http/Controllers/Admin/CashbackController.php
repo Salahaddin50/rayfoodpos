@@ -24,7 +24,7 @@ class CashbackController extends AdminController
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:cashbacks', only: ['index']),
+            new Middleware('permission:cashbacks', only: ['index', 'branchActivities']),
             new Middleware('permission:cashbacks_create', only: ['store']),
             new Middleware('permission:cashbacks_edit', only: ['update']),
             new Middleware('permission:cashbacks_delete', only: ['destroy']),
@@ -73,6 +73,19 @@ class CashbackController extends AdminController
         try {
             $this->cashbackService->destroy($cashback);
             return response('', 202);
+        } catch (Exception $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function branchActivities()
+    {
+        try {
+            $branchId = (int) app(\App\Services\OnlineUserService::class)->branch();
+            return response([
+                'status' => true,
+                'data'   => CashbackActivity::listForBranch($branchId, 300),
+            ]);
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

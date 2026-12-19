@@ -95,6 +95,24 @@
                         </span>
                     </span>
                 </button>
+                <button
+                    type="button"
+                    @click.prevent="openFollowOrderBanner"
+                    class="promo-banner promo-banner--follow relative overflow-hidden flex items-center gap-3 flex-shrink-0 snap-start w-auto h-[56px] rounded-[14px] pl-3 pr-3 py-0 text-left transition active:scale-[0.98]"
+                >
+                    <span class="promo-banner__deco" aria-hidden="true"></span>
+                    <span class="relative flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-white/20 flex-shrink-0">
+                        <i class="fa-solid fa-location-crosshairs text-white text-[17px]"></i>
+                    </span>
+                    <span class="relative">
+                        <span class="block text-base font-bold text-white leading-[1.15] whitespace-nowrap">
+                            {{ $t('label.follow_order_banner_title') }}
+                        </span>
+                        <span class="block text-[13px] text-white/85 leading-[1.2] whitespace-nowrap mt-[3px]">
+                            {{ $t('label.follow_order_banner_subtitle') }}
+                        </span>
+                    </span>
+                </button>
             </div>
 
             <div class="flex flex-col items-center justify-end gap-3 w-full mt-2 lg:flex-row lg:w-fit lg:mt-0 lg:ml-auto">
@@ -386,6 +404,9 @@ export default {
         openCampaignBanner: function () {
             window.dispatchEvent(new CustomEvent('open-campaign-modal'));
         },
+        openFollowOrderBanner: function () {
+            window.dispatchEvent(new CustomEvent('open-track-order-modal'));
+        },
         search: function () {
             if (typeof this.searchItem !== "undefined" && this.searchItem !== "") {
                 if (this.isOnlineOrder) {
@@ -444,6 +465,10 @@ export default {
 .promo-banner--campaign {
     background: linear-gradient(90deg, #171b38 0%, #1c1f47 55%, #262856 100%);
     box-shadow: 0 4px 12px rgba(23, 27, 56, 0.25);
+}
+.promo-banner--follow {
+    background: linear-gradient(90deg, #0f6e8c 0%, #1489a8 55%, #1aa3c4 100%);
+    box-shadow: 0 4px 12px rgba(15, 110, 140, 0.25);
 }
 /* Faint large circle watermark on the right edge, as in the mockup */
 .promo-banner__deco {

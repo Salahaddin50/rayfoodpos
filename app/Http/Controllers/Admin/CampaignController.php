@@ -23,7 +23,7 @@ class CampaignController extends AdminController
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:campaigns', only: ['index']),
+            new Middleware('permission:campaigns', only: ['index', 'branchActivities']),
             new Middleware('permission:campaigns_create', only: ['store']),
             new Middleware('permission:campaigns_edit', only: ['update']),
             new Middleware('permission:campaigns_delete', only: ['destroy']),
@@ -36,6 +36,19 @@ class CampaignController extends AdminController
     ): \Illuminate\Http\Response | \Illuminate\Http\Resources\Json\AnonymousResourceCollection | \Illuminate\Contracts\Foundation\Application | \Illuminate\Contracts\Routing\ResponseFactory {
         try {
             return CampaignResource::collection($this->campaignService->list($request));
+        } catch (Exception $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function branchActivities()
+    {
+        try {
+            $branchId = (int) app(\App\Services\OnlineUserService::class)->branch();
+            return response([
+                'status' => true,
+                'data'   => \App\Models\CampaignActivity::listForBranch($branchId, 300),
+            ]);
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

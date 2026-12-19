@@ -384,6 +384,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
 
     Route::prefix('campaign')->name('campaign.')->group(function () {
         Route::get('/', [CampaignController::class, 'index']);
+        Route::get('/activities', [CampaignController::class, 'branchActivities']);
         Route::get('/show/{campaign}', [CampaignController::class, 'show']);
         Route::post('/', [CampaignController::class, 'store']);
         Route::match(['post', 'put', 'patch'], '/{campaign}', [CampaignController::class, 'update']);
@@ -398,6 +399,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
 
     Route::prefix('cashback')->name('cashback.')->group(function () {
         Route::get('/', [CashbackController::class, 'index']);
+        Route::get('/activities', [CashbackController::class, 'branchActivities']);
         Route::get('/show/{cashback}', [CashbackController::class, 'show']);
         Route::get('/{cashback}/activities', [CashbackController::class, 'activities']);
         Route::post('/', [CashbackController::class, 'store']);

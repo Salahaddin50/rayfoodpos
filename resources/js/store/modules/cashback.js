@@ -101,6 +101,15 @@ export const cashback = {
                 });
             });
         },
+        branchActivities: function () {
+            return new Promise((resolve, reject) => {
+                axios.get('admin/cashback/activities').then((res) => {
+                    resolve(res);
+                }).catch((err) => {
+                    reject(err);
+                });
+            });
+        },
         reset: function (context) {
             context.commit('reset');
         },

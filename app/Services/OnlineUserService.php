@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\Source;
 use App\Enums\Status;
+use App\Models\CampaignActivity;
 use App\Models\Cashback;
 use App\Models\CashbackActivity;
 use App\Models\FrontendOrder;
@@ -44,8 +46,8 @@ class OnlineUserService
                 ]
             );
 
-            // Earn cashback for enrolled active users (idempotent per order).
-            $this->applyCashbackFromOrder($order);
+            // Earn only after the order is paid (idempotent per order).
+            $this->applyPaidOrderRewards($order);
         } catch (\Throwable $e) {
             Log::warning('OnlineUser upsertFromOrder failed: ' . $e->getMessage());
         }
@@ -54,13 +56,17 @@ class OnlineUserService
     /**
      * Credit cashback balance from an order:
      * balance += (subtotal - discount) * cashback_percent / 100
-     * Skips canceled/rejected orders and never double-credits the same order.
+     * Skips unpaid, canceled/rejected orders and never double-credits the same order.
      */
     public function applyCashbackFromOrder(FrontendOrder|Order $order): void
     {
         try {
             $orderId = (int) ($order->id ?? 0);
             if ($orderId <= 0) {
+                return;
+            }
+
+            if ((int) ($order->payment_status ?? 0) !== PaymentStatus::PAID) {
                 return;
             }
 
@@ -148,6 +154,118 @@ class OnlineUserService
             });
         } catch (\Throwable $e) {
             Log::warning('OnlineUser applyCashbackFromOrder failed: ' . $e->getMessage(), [
+                'order_id' => $order->id ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Apply cashback and campaign progress only after payment_status is paid.
+     * Safe to call more than once for the same order.
+     */
+    public function applyPaidOrderRewards(FrontendOrder|Order $order): void
+    {
+        try {
+            $order->refresh();
+        } catch (\Throwable $e) {
+            // Keep going with the in-memory order if refresh is unavailable.
+        }
+
+        if ((int) ($order->payment_status ?? 0) !== PaymentStatus::PAID) {
+            return;
+        }
+
+        $status = (int) ($order->status ?? 0);
+        if (in_array($status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::RETURNED], true)) {
+            return;
+        }
+
+        $this->applyCashbackFromOrder($order);
+        $this->applyCampaignFromPaidOrder($order);
+    }
+
+    /**
+     * Count a paid order toward the customer's campaign and finish a free-item redeem.
+     */
+    public function applyCampaignFromPaidOrder(FrontendOrder|Order $order): void
+    {
+        try {
+            if ((int) ($order->payment_status ?? 0) !== PaymentStatus::PAID) {
+                return;
+            }
+
+            $whatsapp = WhatsAppNormalizer::normalize($order->whatsapp_number ?? null);
+            if ($whatsapp === '' || !$order->campaign_id) {
+                return;
+            }
+
+            $onlineUser = OnlineUser::withoutGlobalScopes()
+                ->where('branch_id', $order->branch_id)
+                ->where('whatsapp', $whatsapp)
+                ->first();
+
+            if (!$onlineUser) {
+                return;
+            }
+
+            $orderId = (int) $order->id;
+            $alreadyLogged = CampaignActivity::tableReady()
+                && CampaignActivity::where('order_id', $orderId)
+                    ->where('type', CampaignActivity::TYPE_ORDER)
+                    ->exists();
+
+            if (!$alreadyLogged) {
+                CampaignActivity::log(
+                    $onlineUser,
+                    CampaignActivity::TYPE_ORDER,
+                    CampaignActivity::SOURCE_SYSTEM,
+                    'Paid order #' . ($order->order_serial_no ?? $orderId) . ' counted for campaign',
+                    (int) $order->campaign_id,
+                    $orderId
+                );
+            }
+
+            if (!$order->campaign_redeem_free_item_id) {
+                return;
+            }
+
+            $alreadyCompleted = \App\Models\CampaignCompletion::where('campaign_id', $order->campaign_id)
+                ->where('branch_id', $order->branch_id)
+                ->where('whatsapp', $whatsapp)
+                ->exists();
+
+            if (!$alreadyCompleted) {
+                \App\Models\CampaignCompletion::create([
+                    'campaign_id'    => $order->campaign_id,
+                    'branch_id'      => $order->branch_id,
+                    'whatsapp'       => $whatsapp,
+                    'completed_at'   => now(),
+                    'final_order_id' => $orderId,
+                ]);
+            }
+
+            $alreadyCompleteLogged = CampaignActivity::tableReady()
+                && CampaignActivity::where('order_id', $orderId)
+                    ->where('type', CampaignActivity::TYPE_COMPLETE)
+                    ->exists();
+
+            if (!$alreadyCompleteLogged && (int) $onlineUser->campaign_id === (int) $order->campaign_id) {
+                CampaignActivity::log(
+                    $onlineUser,
+                    CampaignActivity::TYPE_COMPLETE,
+                    CampaignActivity::SOURCE_SYSTEM,
+                    'Completed via free item redeem on paid order #' . ($order->order_serial_no ?? $orderId),
+                    (int) $order->campaign_id,
+                    $orderId
+                );
+
+                $onlineUser->update([
+                    'campaign_id'        => null,
+                    'campaign_joined_at' => null,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('OnlineUser applyCampaignFromPaidOrder failed: ' . $e->getMessage(), [
                 'order_id' => $order->id ?? null,
             ]);
         }

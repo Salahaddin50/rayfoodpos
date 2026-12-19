@@ -92,6 +92,15 @@ export const campaign = {
                 });
             });
         },
+        branchActivities: function () {
+            return new Promise((resolve, reject) => {
+                axios.get('admin/campaign/activities').then((res) => {
+                    resolve(res);
+                }).catch((err) => {
+                    reject(err);
+                });
+            });
+        },
         reset: function (context) {
             context.commit('reset');
         },

@@ -126,6 +126,30 @@ class CampaignActivity extends Model
         }
     }
 
+    public static function listForBranch(int $branchId, int $limit = 300): array
+    {
+        try {
+            if (!self::tableReady() || $branchId <= 0) {
+                return [];
+            }
+
+            return self::with(['campaign', 'onlineUser'])
+                ->where('branch_id', $branchId)
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->map(fn (self $activity) => $activity->toListArray())
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            Log::warning('CampaignActivity::listForBranch failed', [
+                'branch_id' => $branchId,
+                'message'   => $e->getMessage(),
+            ]);
+            return [];
+        }
+    }
+
     public static function listForCampaign(int $campaignId, int $limit = 100): array
     {
         try {

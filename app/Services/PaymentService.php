@@ -23,6 +23,13 @@ class PaymentService
         }
         $order->payment_status = PaymentStatus::PAID;
         $order->save();
+
+        try {
+            app(\App\Services\OnlineUserService::class)->upsertFromOrder($order);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Promo rewards after payment failed: ' . $e->getMessage());
+        }
+
         return $transaction;
     }
 

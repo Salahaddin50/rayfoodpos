@@ -200,11 +200,17 @@ class CashbackController extends Controller
                 return response()->json([
                     'status'  => true,
                     'message' => 'No cashback enrollment found',
-                    'data'    => null,
+                    'data'    => [
+                        'cashback_id' => null,
+                        'activities'  => $onlineUser
+                            ? CashbackActivity::listForOnlineUser((int) $onlineUser->id, 200)
+                            : [],
+                    ],
                 ]);
             }
 
             $cashback = $onlineUser->cashback;
+            $activities = CashbackActivity::listForOnlineUser((int) $onlineUser->id, 200);
 
             return response()->json([
                 'status' => true,
@@ -216,7 +222,7 @@ class CashbackController extends Controller
                     'status'             => $onlineUser->cashback_status,
                     'cashback_joined_at' => $onlineUser->cashback_joined_at?->format('Y-m-d H:i:s'),
                     'description'        => $cashback->description,
-                    'activities'         => CashbackActivity::listForOnlineUser((int) $onlineUser->id, 50),
+                    'activities'         => $activities,
                 ],
             ]);
         } catch (ValidationException $exception) {
