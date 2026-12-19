@@ -752,6 +752,28 @@ class OrderService
                     }
                 }
                 
+                unset($orderData['campaign_redeem'], $orderData['cashback_redeem']);
+
+                $payableBeforeCashback = (float) ($orderData['total'] ?? $request->total ?? 0);
+                $cashbackQuote = app(OnlineUserService::class)->quoteCashbackRedeem(
+                    $normalizedWhatsApp,
+                    (int) $request->branch_id,
+                    $payableBeforeCashback,
+                    (bool) $request->boolean('cashback_redeem')
+                );
+                $cashbackRedeemed = 0.0;
+                if ($request->boolean('cashback_redeem')) {
+                    $cashbackRedeemed = (float) $cashbackQuote['usable'];
+                    if ($cashbackRedeemed <= 0) {
+                        throw new Exception('Cashback cannot be used on this order.', 422);
+                    }
+                    $orderData['cashback_redeemed'] = $cashbackRedeemed;
+                    $orderData['total'] = max(0, round($payableBeforeCashback - $cashbackRedeemed, 6));
+                    if ((float) $orderData['total'] <= 0) {
+                        $orderData['payment_status'] = PaymentStatus::PAID;
+                    }
+                }
+
                 // Only include pickup_option if column exists (cached check)
                 static $pickupColumnExists = null;
                 if ($pickupColumnExists === null) {
@@ -885,6 +907,13 @@ class OrderService
                 $end = $endTime->format('H:i');
                 $this->order->delivery_time   = "$start - $end";
                 $this->order->save();
+
+                if ((float) ($this->order->cashback_redeemed ?? 0) > 0) {
+                    app(OnlineUserService::class)->redeemCashbackForOrder(
+                        $this->order,
+                        (float) $this->order->cashback_redeemed
+                    );
+                }
             });
 
             // Persist WhatsApp/location into online_users. Cashback and campaign
@@ -1000,6 +1029,11 @@ class OrderService
                 $order->status = $request->status;
                 $order->save();
             }
+
+            if (in_array((int) $order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::RETURNED], true)) {
+                app(OnlineUserService::class)->refundCashbackForOrder($order);
+            }
+
             return $order;
         } catch (Exception $exception) {
             Log::info($exception->getMessage());

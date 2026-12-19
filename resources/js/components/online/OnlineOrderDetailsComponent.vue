@@ -198,6 +198,10 @@
                                         -{{ order.campaign_discount_currency_price }}
                                     </span>
                                 </li>
+                                <li class="flex items-center justify-between text-heading" v-if="order.cashback_redeemed && parseFloat(order.cashback_redeemed) > 0">
+                                    <span class="text-sm leading-6 capitalize text-emerald-700">{{ $t("label.cashback_used") }}</span>
+                                    <span class="text-sm leading-6 font-semibold text-emerald-700">-{{ order.cashback_redeemed_currency_price }}</span>
+                                </li>
                                 <li class="flex items-center justify-between text-heading" v-if="order.discount && parseFloat(order.discount) > 0 && (!order.campaign_discount || parseFloat(order.discount) > parseFloat(order.campaign_discount))">
                                     <span class="text-sm leading-6 capitalize">{{ $t("label.discount") }}</span>
                                     <span class="text-sm leading-6 capitalize">

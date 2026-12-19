@@ -16,6 +16,12 @@
                         <span class="db-list-item-text w-full sm:w-1/2">{{ cashback.flat_cashback_percent }}%</span>
                     </div>
                 </div>
+                <div class="col-12 sm:col-6 !py-1.5">
+                    <div class="db-list-item p-0">
+                        <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.cashback_min_redeem') }}</span>
+                        <span class="db-list-item-text w-full sm:w-1/2">{{ cashback.flat_min_redeem_amount }}</span>
+                    </div>
+                </div>
                 <div class="col-12 sm:col-6 !py-1.5" v-if="cashback.description">
                     <div class="db-list-item p-0">
                         <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.description') }}</span>

@@ -110,8 +110,8 @@ class OnlineUserService
                 return;
             }
 
-            // Earn on food amount after discounts (exclude delivery/pickup fees).
-            $base = max(0, (float) ($order->subtotal ?? 0) - (float) ($order->discount ?? 0));
+            // Earn on food amount after discounts and after cashback already spent on this order.
+            $base = max(0, (float) ($order->subtotal ?? 0) - (float) ($order->discount ?? 0) - (float) ($order->cashback_redeemed ?? 0));
             $percent = (float) ($cashback->cashback_percent ?? 0);
             if ($base <= 0 || $percent <= 0) {
                 return;
@@ -268,6 +268,177 @@ class OnlineUserService
             Log::warning('OnlineUser applyCampaignFromPaidOrder failed: ' . $e->getMessage(), [
                 'order_id' => $order->id ?? null,
             ]);
+        }
+    }
+
+    /**
+     * Cashback the customer may spend on this order.
+     * Returns 0 when the phone is not enrolled, the balance is below the admin limit,
+     * or the request did not ask to use cashback.
+     *
+     * @throws Exception
+     */
+    public function quoteCashbackRedeem(?string $whatsapp, int $branchId, float $payableTotal, bool $requested): array
+    {
+        $empty = [
+            'eligible'          => false,
+            'balance'           => 0.0,
+            'min_redeem_amount' => 0.0,
+            'usable'            => 0.0,
+            'cashback_id'       => null,
+        ];
+
+        $whatsapp = WhatsAppNormalizer::normalize($whatsapp);
+        if ($whatsapp === '' || $branchId <= 0) {
+            return $empty;
+        }
+
+        $onlineUser = OnlineUser::withoutGlobalScopes()
+            ->where('branch_id', $branchId)
+            ->where('whatsapp', $whatsapp)
+            ->whereNotNull('cashback_id')
+            ->where('cashback_status', Status::ACTIVE)
+            ->with('cashback')
+            ->first();
+
+        if (!$onlineUser || !$onlineUser->cashback || (int) $onlineUser->cashback->status !== Status::ACTIVE) {
+            return $empty;
+        }
+
+        $balance = round((float) ($onlineUser->cashback_balance ?? 0), 6);
+        $minimum = round((float) ($onlineUser->cashback->min_redeem_amount ?? 0), 6);
+        $eligible = $balance > 0 && $balance + 0.000001 >= $minimum;
+        $usable = $eligible ? round(min($balance, max(0, $payableTotal)), 6) : 0.0;
+
+        if ($requested && !$eligible) {
+            throw new Exception('Cashback can be used only after the balance reaches ' . number_format($minimum, 2) . ' AZN.', 422);
+        }
+
+        return [
+            'eligible'          => $eligible,
+            'balance'           => $balance,
+            'min_redeem_amount' => $minimum,
+            'usable'            => $usable,
+            'cashback_id'       => (int) $onlineUser->cashback_id,
+            'online_user_id'    => (int) $onlineUser->id,
+        ];
+    }
+
+    /**
+     * Deduct redeemed cashback from the customer balance. Safe to call once per order.
+     */
+    public function redeemCashbackForOrder(FrontendOrder|Order $order, float $amount): void
+    {
+        $amount = round($amount, 6);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $whatsapp = WhatsAppNormalizer::normalize($order->whatsapp_number ?? null);
+        if ($whatsapp === '') {
+            return;
+        }
+
+        DB::transaction(function () use ($order, $whatsapp, $amount) {
+            if (CashbackActivity::tableReady() && CashbackActivity::where('order_id', $order->id)->where('type', CashbackActivity::TYPE_REDEEM)->exists()) {
+                return;
+            }
+
+            $onlineUser = OnlineUser::withoutGlobalScopes()
+                ->where('branch_id', $order->branch_id)
+                ->where('whatsapp', $whatsapp)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$onlineUser) {
+                throw new Exception('Cashback balance is no longer available.', 422);
+            }
+
+            $balanceBefore = round((float) ($onlineUser->cashback_balance ?? 0), 6);
+            if ($balanceBefore + 0.000001 < $amount) {
+                throw new Exception('Cashback balance is no longer enough for this order.', 422);
+            }
+
+            $balanceAfter = round($balanceBefore - $amount, 6);
+            $onlineUser->update(['cashback_balance' => $balanceAfter]);
+
+            CashbackActivity::log(
+                $onlineUser,
+                CashbackActivity::TYPE_REDEEM,
+                $balanceBefore,
+                $balanceAfter,
+                CashbackActivity::SOURCE_CUSTOMER,
+                'Used on order #' . ($order->order_serial_no ?? $order->id),
+                $onlineUser->cashback_id ? (int) $onlineUser->cashback_id : null,
+                (int) $order->id
+            );
+        });
+    }
+
+    /**
+     * Return redeemed cashback when an order is canceled, rejected, or returned.
+     */
+    public function refundCashbackForOrder(Order $order): void
+    {
+        $amount = round((float) ($order->cashback_redeemed ?? 0), 6);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $whatsapp = WhatsAppNormalizer::normalize($order->whatsapp_number ?? null);
+        if ($whatsapp === '') {
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($order, $whatsapp, $amount) {
+                $alreadyRefunded = CashbackActivity::tableReady()
+                    && CashbackActivity::where('order_id', $order->id)
+                        ->where('type', CashbackActivity::TYPE_ADJUST)
+                        ->where('note', 'like', 'Refunded cashback%')
+                        ->exists();
+
+                if ($alreadyRefunded) {
+                    return;
+                }
+
+                $redeemed = !CashbackActivity::tableReady()
+                    || CashbackActivity::where('order_id', $order->id)->where('type', CashbackActivity::TYPE_REDEEM)->exists();
+
+                if (!$redeemed) {
+                    return;
+                }
+
+                $onlineUser = OnlineUser::withoutGlobalScopes()
+                    ->where('branch_id', $order->branch_id)
+                    ->where('whatsapp', $whatsapp)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$onlineUser) {
+                    return;
+                }
+
+                $balanceBefore = round((float) ($onlineUser->cashback_balance ?? 0), 6);
+                $balanceAfter = round($balanceBefore + $amount, 6);
+                $onlineUser->update(['cashback_balance' => $balanceAfter]);
+
+                CashbackActivity::log(
+                    $onlineUser,
+                    CashbackActivity::TYPE_ADJUST,
+                    $balanceBefore,
+                    $balanceAfter,
+                    CashbackActivity::SOURCE_SYSTEM,
+                    'Refunded cashback for canceled order #' . ($order->order_serial_no ?? $order->id),
+                    $onlineUser->cashback_id ? (int) $onlineUser->cashback_id : null,
+                    (int) $order->id
+                );
+
+                $order->cashback_redeemed = 0;
+                $order->save();
+            });
+        } catch (\Throwable $e) {
+            Log::warning('Cashback refund failed: ' . $e->getMessage(), ['order_id' => $order->id ?? null]);
         }
     }
 

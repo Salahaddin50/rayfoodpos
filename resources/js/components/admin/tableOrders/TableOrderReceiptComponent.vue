@@ -108,6 +108,10 @@
                                 </td>
                             </tr>
 
+                            <tr v-if="order.cashback_redeemed && parseFloat(order.cashback_redeemed) > 0">
+                                <td class="text-xs text-left py-0.5 uppercase text-heading">{{ $t("label.cashback_used") }}:</td>
+                                <td class="text-xs text-right py-0.5 text-heading">-{{ order.cashback_redeemed_currency_price }}</td>
+                            </tr>
                             <tr>
                                 <td class="text-xs text-left py-0.5 font-bold uppercase text-heading">
                                     {{ $t("label.total") }}:

@@ -63,6 +63,8 @@ class OrderDetailsResource extends JsonResource
             'campaign_id'                         => $this->campaign_id,
             'campaign_discount'                   => $this->campaign_discount,
             'campaign_discount_currency_price'    => AppLibrary::currencyAmountFormat($this->campaign_discount ?? 0),
+            'cashback_redeemed'                   => $this->cashback_redeemed ?? 0,
+            'cashback_redeemed_currency_price'    => AppLibrary::currencyAmountFormat($this->cashback_redeemed ?? 0),
             'campaign_redeem_free_item_id'        => $this->campaign_redeem_free_item_id,
             'campaign_snapshot'                   => $this->campaign_snapshot,
             'pickup_option'                       => $this->pickup_option,

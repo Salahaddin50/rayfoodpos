@@ -34,6 +34,16 @@
                         <small class="db-field-alert" v-if="errors.cashback_percent">{{ errors.cashback_percent[0] }}</small>
                     </div>
                     <div class="form-col-12 sm:form-col-6">
+                        <label for="min_redeem_amount" class="db-field-title">
+                            {{ $t("label.cashback_min_redeem") }}
+                        </label>
+                        <input v-model="props.form.min_redeem_amount" v-on:keypress="floatNumber($event)"
+                            v-bind:class="errors.min_redeem_amount ? 'invalid' : ''" type="text" id="min_redeem_amount"
+                            class="db-field-control" />
+                        <small class="text-xs text-gray-500">{{ $t("message.cashback_min_redeem_hint") }}</small>
+                        <small class="db-field-alert" v-if="errors.min_redeem_amount">{{ errors.min_redeem_amount[0] }}</small>
+                    </div>
+                    <div class="form-col-12 sm:form-col-6">
                         <label for="start_date" class="db-field-title">{{ $t("label.start_date") }}</label>
                         <Datepicker hideInputIcon autoApply v-model="props.form.start_date" :enableTimePicker="true"
                             :is24="false" :monthChangeOnScroll="false" utc="false"
@@ -145,6 +155,7 @@ export default {
                 name: "",
                 description: "",
                 cashback_percent: "",
+                min_redeem_amount: "",
                 status: statusEnum.ACTIVE,
                 start_date: "",
                 end_date: "",

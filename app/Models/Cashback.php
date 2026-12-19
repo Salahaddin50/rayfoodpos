@@ -16,6 +16,7 @@ class Cashback extends Model
         'slug',
         'description',
         'cashback_percent',
+        'min_redeem_amount',
         'status',
         'start_date',
         'end_date',
@@ -23,7 +24,8 @@ class Cashback extends Model
 
     protected $casts = [
         'id'               => 'integer',
-        'cashback_percent' => 'decimal:2',
+        'cashback_percent'   => 'decimal:2',
+        'min_redeem_amount'  => 'decimal:6',
         'status'           => 'integer',
         'start_date'       => 'datetime',
         'end_date'         => 'datetime',

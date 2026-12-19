@@ -37,7 +37,8 @@ class CashbackController extends Controller
                         'id'               => $cashback->id,
                         'name'             => $cashback->name,
                         'description'      => $cashback->description,
-                        'cashback_percent' => $percent,
+                        'cashback_percent'  => $percent,
+                    'min_redeem_amount' => (float) ($cashback->min_redeem_amount ?? 0),
                         'start_date'       => $cashback->start_date,
                         'end_date'         => $cashback->end_date,
                     ];
@@ -219,6 +220,10 @@ class CashbackController extends Controller
                     'cashback_name'      => $cashback->name,
                     'cashback_percent'   => (float) $cashback->cashback_percent,
                     'balance'            => (float) ($onlineUser->cashback_balance ?? 0),
+                    'min_redeem_amount'  => (float) ($cashback->min_redeem_amount ?? 0),
+                    'can_redeem'         => (float) ($onlineUser->cashback_balance ?? 0) > 0
+                        && (float) ($onlineUser->cashback_balance ?? 0) + 0.000001 >= (float) ($cashback->min_redeem_amount ?? 0)
+                        && (int) $onlineUser->cashback_status === Status::ACTIVE,
                     'status'             => $onlineUser->cashback_status,
                     'cashback_joined_at' => $onlineUser->cashback_joined_at?->format('Y-m-d H:i:s'),
                     'description'        => $cashback->description,

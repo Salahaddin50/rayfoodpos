@@ -66,10 +66,11 @@ class CashbackService
                     'name'             => $request->name,
                     'slug'             => Str::slug($request->name),
                     'description'      => $request->description,
-                    'cashback_percent' => $request->cashback_percent,
-                    'start_date'       => $request->start_date ? date('Y-m-d H:i:s', strtotime($request->start_date)) : null,
-                    'end_date'         => $request->end_date ? date('Y-m-d H:i:s', strtotime($request->end_date)) : null,
-                    'status'           => $request->status,
+                    'cashback_percent'  => $request->cashback_percent,
+                    'min_redeem_amount' => $request->min_redeem_amount ?? 0,
+                    'start_date'        => $request->start_date ? date('Y-m-d H:i:s', strtotime($request->start_date)) : null,
+                    'end_date'          => $request->end_date ? date('Y-m-d H:i:s', strtotime($request->end_date)) : null,
+                    'status'            => $request->status,
                 ]);
             });
             return $this->cashback;
@@ -104,10 +105,11 @@ class CashbackService
                     'name'             => $request->name,
                     'slug'             => Str::slug($request->name),
                     'description'      => $request->description,
-                    'cashback_percent' => $request->cashback_percent,
-                    'start_date'       => $request->start_date ? date('Y-m-d H:i:s', strtotime($request->start_date)) : null,
-                    'end_date'         => $request->end_date ? date('Y-m-d H:i:s', strtotime($request->end_date)) : null,
-                    'status'           => $request->status,
+                    'cashback_percent'  => $request->cashback_percent,
+                    'min_redeem_amount' => $request->min_redeem_amount ?? 0,
+                    'start_date'        => $request->start_date ? date('Y-m-d H:i:s', strtotime($request->start_date)) : null,
+                    'end_date'          => $request->end_date ? date('Y-m-d H:i:s', strtotime($request->end_date)) : null,
+                    'status'            => $request->status,
                 ]);
                 $this->cashback = $cashback->fresh();
             });

@@ -174,6 +174,17 @@
                         </div>
                     </div>
 
+                    <div v-if="cashbackStatus && cashbackStatus.can_redeem" class="rounded-2xl shadow-xs bg-white p-4">
+                        <p class="text-sm text-heading mb-2">
+                            {{ $t('message.cashback_available_to_use', { balance: currencyFormat(cashbackStatus.balance, setting.site_digit_after_decimal_point, setting.site_default_currency_symbol, setting.site_currency_position) }) }}
+                        </p>
+                        <button type="button" class="w-full rounded-3xl capitalize font-medium leading-6 py-3 text-white"
+                            :class="cashbackUse ? 'bg-emerald-700' : 'bg-emerald-600'"
+                            @click="cashbackUse = !cashbackUse">
+                            {{ cashbackUse ? $t('button.cashback_applied') : $t('button.use_cashback') }}
+                        </button>
+                    </div>
+
                     <div class="rounded-2xl shadow-xs bg-white">
                         <div class="p-4 border-b">
                             <h3 class="capitalize font-medium mb-3 text-center">
@@ -282,6 +293,12 @@
                                             }}
                                         </span>
                                     </li>
+                                    <li v-if="cashbackUse && cashbackApplied > 0" class="flex items-center justify-between text-emerald-700">
+                                        <span class="text-sm leading-6 capitalize">{{ $t('label.cashback_used') }}</span>
+                                        <span class="text-sm leading-6 font-medium">
+                                            -{{ currencyFormat(cashbackApplied, setting.site_digit_after_decimal_point, setting.site_default_currency_symbol, setting.site_currency_position) }}
+                                        </span>
+                                    </li>
                                 </ul>
                                 <div class="flex items-center justify-between p-3">
                                     <h4 class="text-sm leading-6 font-semibold capitalize">
@@ -364,11 +381,15 @@ export default {
                     source: sourceEnum.WEB,
                     address_id: null,
                     whatsapp_number: "",
+                    campaign_redeem: false,
+                    cashback_redeem: false,
                     items: []
                 }
             },
             campaignStatus: null,
             campaignRedeem: false,
+            cashbackStatus: null,
+            cashbackUse: false,
         }
     },
     mounted() {
@@ -380,6 +401,7 @@ export default {
         if (this.checkoutProps.form.whatsapp_number) {
             this.$nextTick(() => {
                 this.fetchCampaignStatus();
+                this.fetchCashbackStatus();
             });
         }
     },
@@ -388,6 +410,7 @@ export default {
             // Fetch campaign status when table/branch is loaded
             if (this.checkoutProps.form.whatsapp_number) {
                 this.fetchCampaignStatus();
+                this.fetchCashbackStatus();
             }
         }
     },
@@ -410,7 +433,12 @@ export default {
             return (this.subtotal * percent) / 100;
         },
         displayTotal: function () {
-            return Math.max(0, this.subtotal - this.campaignDiscountPreview);
+            return Math.max(0, this.subtotal - this.campaignDiscountPreview - this.cashbackApplied);
+        },
+        cashbackApplied: function () {
+            if (!this.cashbackUse || !this.cashbackStatus || !this.cashbackStatus.can_redeem) return 0;
+            const payable = Math.max(0, this.subtotal - this.campaignDiscountPreview);
+            return Math.min(parseFloat(this.cashbackStatus.balance || 0), payable);
         },
         ordersNeededForReward: function () {
             if (!this.campaignStatus || this.campaignStatus.type !== 'item') return 0;
@@ -439,6 +467,25 @@ export default {
             const code = (this.$refs.countryCodeSelect && this.$refs.countryCodeSelect.value) || this.countryCode;
             this.checkoutProps.form.whatsapp_number = this.buildWhatsAppNumber(code, this.phoneNumber);
             this.fetchCampaignStatus();
+            this.fetchCashbackStatus();
+        },
+        fetchCashbackStatus: function () {
+            const phone = this.checkoutProps.form.whatsapp_number;
+            const branchId = this.table && this.table.branch_id;
+            if (!phone || phone.trim() === '' || !branchId) {
+                this.cashbackStatus = null;
+                this.cashbackUse = false;
+                return;
+            }
+            axios.post('frontend/cashback/progress', { phone: phone, branch_id: branchId })
+                .then((res) => {
+                    this.cashbackStatus = (res.data && res.data.status) ? res.data.data : null;
+                    if (!this.cashbackStatus || !this.cashbackStatus.can_redeem) this.cashbackUse = false;
+                })
+                .catch(() => {
+                    this.cashbackStatus = null;
+                    this.cashbackUse = false;
+                });
         },
         fetchCampaignStatus: function () {
             const phone = this.checkoutProps.form.whatsapp_number;
@@ -524,6 +571,7 @@ export default {
             
             // Only allow redemption if campaign is active and not completed
             this.checkoutProps.form.campaign_redeem = !!(this.campaignRedeem && this.campaignStatus && !this.campaignStatus.is_completed);
+            this.checkoutProps.form.cashback_redeem = !!(this.cashbackUse && this.cashbackApplied > 0);
             
             this.checkoutProps.form.items = [];
             _.forEach(this.carts, (item, index) => {
