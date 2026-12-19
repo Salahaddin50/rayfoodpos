@@ -360,7 +360,11 @@
                                         <span class="font-medium">{{ $t('label.free_item') }}:</span>
                                         {{ campaign.free_item.name }}
                                     </div>
-                                    <div v-if="campaign.free_item && campaign.free_item.category_name" class="text-xs text-blue-600 mt-1">
+                                    <div v-if="campaign.counts_exact_item && campaign.free_item && campaign.free_item.name" class="text-xs text-blue-600 mt-1">
+                                        <i class="lab lab-info-circle"></i>
+                                        {{ $t('message.only_matching_item_counts', { item: campaign.free_item.name }) }}
+                                    </div>
+                                    <div v-else-if="campaign.free_item && campaign.free_item.category_name" class="text-xs text-blue-600 mt-1">
                                         <i class="lab lab-info-circle"></i>
                                         {{ $t('message.only_category_orders_count', { category: campaign.free_item.category_name }) }}
                                     </div>
@@ -503,10 +507,9 @@
                 <div v-if="campaignProgress.current_progress === 0" class="text-center py-3">
                     <div class="bg-blue-50 rounded-lg p-4 border border-blue-200">
                         <p class="text-sm font-medium text-blue-900 leading-relaxed">
-                            {{ $t('message.campaign_start_encouragement', { 
-                                campaign: campaignProgress.campaign_name, 
-                                category: campaignProgress.free_item?.category_name || campaignProgress.free_item_category_name || 'eligible' 
-                            }) }}
+                            {{ campaignProgress.counts_exact_item
+                                ? $t('message.campaign_start_encouragement_item', { campaign: campaignProgress.campaign_name, item: campaignProgress.free_item?.name || '' })
+                                : $t('message.campaign_start_encouragement', { campaign: campaignProgress.campaign_name, category: campaignProgress.free_item?.category_name || campaignProgress.free_item_category_name || 'eligible' }) }}
                         </p>
                     </div>
                 </div>
@@ -525,9 +528,13 @@
                         </div>
                     </div>
                     <p class="text-center text-sm text-gray-600">
-                        {{ campaignProgress.current_progress }} / {{ campaignProgress.required_purchases }} {{ $t('label.orders') }}
+                        {{ campaignProgress.current_progress }} / {{ campaignProgress.required_purchases }} {{ campaignProgress.counts_exact_item ? $t('label.purchases') : $t('label.orders') }}
                     </p>
-                    <p v-if="campaignProgress.free_item && campaignProgress.free_item.category_name" class="text-center text-xs text-blue-600 mt-2">
+                    <p v-if="campaignProgress.counts_exact_item && campaignProgress.free_item" class="text-center text-xs text-blue-600 mt-2">
+                        <i class="lab lab-info-circle"></i>
+                        {{ $t('message.only_matching_item_counts', { item: campaignProgress.free_item.name }) }}
+                    </p>
+                    <p v-else-if="campaignProgress.free_item && campaignProgress.free_item.category_name" class="text-center text-xs text-blue-600 mt-2">
                         <i class="lab lab-info-circle"></i>
                         {{ $t('message.only_category_orders_count', { category: campaignProgress.free_item.category_name }) }}
                     </p>
@@ -1156,9 +1163,14 @@ export default {
             this._customerOnMessageRegistered = true;
             try {
                 onMessage(messaging, async (payload) => {
+                    const topicName = payload.data?.topicName || payload.data?.topicname || '';
+                    const targetUrl = payload.data?.url || '/online';
+                    // Customer PWA shows promo pushes only. Admin new-order alerts stay in the admin panel.
+                    if (topicName === 'new-order-found' || topicName === 'order-polling' || String(targetUrl).indexOf('/admin') === 0) {
+                        return;
+                    }
                     const title = payload.notification?.title || payload.data?.title || 'Notification';
                     const body = payload.notification?.body || payload.data?.body || '';
-                    const targetUrl = payload.data?.url || '/online';
                     const options = {
                         body,
                         icon: '/images/default/firebase-logo.png',

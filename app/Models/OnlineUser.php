@@ -113,20 +113,11 @@ class OnlineUser extends Model
             $ordersQuery->where('order_datetime', '<=', $campaign->end_date . ' 23:59:59');
         }
 
-        // Filter by category if free item exists
-        if ($campaign->free_item_id) {
-            $freeItem = \App\Models\Item::with('category')->find($campaign->free_item_id);
-            if ($freeItem && $freeItem->item_category_id) {
-                $ordersQuery->whereHas('orderItems', function($q) use ($freeItem) {
-                    $q->whereHas('item', function($itemQuery) use ($freeItem) {
-                        $itemQuery->where('item_category_id', $freeItem->item_category_id);
-                    });
-                });
-            }
-        }
+        $itemRule = app(\App\Services\CampaignItemRule::class);
+        $itemRule->applyLegacyCategoryFilter($ordersQuery, $campaign);
 
         // Use manual order count if set, otherwise calculate from orders
-        $calculatedOrderCount = $ordersQuery->count();
+        $calculatedOrderCount = $itemRule->countPurchases($ordersQuery, $campaign);
         $orderCount = $this->campaign_manual_order_count !== null 
             ? $this->campaign_manual_order_count 
             : $calculatedOrderCount;
@@ -172,11 +163,8 @@ class OnlineUser extends Model
             'rewards_available' => $rewardsAvailable,
             'is_completed' => $isCompleted,
             'campaign_joined_at' => $this->campaign_joined_at?->format('Y-m-d H:i:s'),
-            'free_item' => $campaign->freeItem ? [
-                'id' => $campaign->freeItem->id,
-                'name' => $campaign->freeItem->name,
-                'category_name' => $campaign->freeItem->category->name ?? null,
-            ] : null,
+            'counts_exact_item' => $itemRule->usesExactItem($campaign),
+            'free_item' => $itemRule->freeItemPayload($campaign),
         ];
     }
 

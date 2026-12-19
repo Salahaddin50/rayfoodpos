@@ -36,6 +36,9 @@ class TokenStoreService
             $user->web_token = $newToken; // Keep for backward compat
             $user->save();
 
+            // Admin panel registration owns this device for staff alerts.
+            app(PushTokenService::class)->detachFromCustomers($newToken);
+
             return true;
         } catch (Exception $exception) {
             Log::info($exception->getMessage());
@@ -52,6 +55,8 @@ class TokenStoreService
             $user = User::find(auth()->user()->id);
             $user->device_token = $request->token;
             $user->save();
+
+            app(PushTokenService::class)->detachFromCustomers($request->token);
 
             return true;
         } catch (Exception $exception) {

@@ -28,9 +28,14 @@ class CampaignResource extends JsonResource
             'discount_value'       => $this->discount_value === null ? 0 : $this->discount_value,
             'flat_discount_value'  => AppLibrary::flatAmountFormat($this->discount_value),
             'free_item_id'         => $this->free_item_id,
+            'free_item_variation_id' => $this->free_item_variation_id,
             'free_item'            => $this->whenLoaded('freeItem', function () {
                 return new SimpleItemResource($this->freeItem);
             }),
+            'free_item_size'       => $this->relationLoaded('freeItemVariation') ? $this->freeItemVariation?->name : null,
+            'free_item_label'      => $this->relationLoaded('freeItem') && $this->freeItem
+                ? trim($this->freeItem->name . ($this->relationLoaded('freeItemVariation') && $this->freeItemVariation?->name ? ', ' . $this->freeItemVariation->name : ''))
+                : null,
             'required_purchases'   => $this->required_purchases,
             'status'               => $this->status,
             'convert_start_date'   => $this->start_date ? AppLibrary::datetime($this->start_date) : null,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerDeviceToken;
 use App\Services\FirebaseService;
+use App\Services\PushTokenService;
 use App\Support\WhatsAppNormalizer;
 use Illuminate\Http\Request;
 use Throwable;
@@ -36,6 +37,10 @@ class CustomerDeviceTokenController extends Controller
                     'last_seen_at' => now(),
                 ]
             );
+
+            // A customer PWA token must not stay on a staff account, or new-order
+            // alerts meant for the admin panel are delivered to that customer.
+            app(PushTokenService::class)->detachFromStaff($token);
 
             return response([
                 'status' => true,

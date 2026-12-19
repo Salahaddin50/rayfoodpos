@@ -54,12 +54,20 @@
                         <small class="db-field-alert" v-if="errors.required_purchases">{{ errors.required_purchases[0] }}</small>
                     </div>
                     <div class="form-col-12 sm:form-col-6" v-if="props.form.type === campaignTypeEnum.ITEM">
-                        <label for="free_item_id" class="db-field-title">Free Item</label>
+                        <label for="free_item_id" class="db-field-title required">{{ $t("label.free_item") }}</label>
                         <vue-select class="db-field-control f-b-custom-select" id="free_item_id"
                             v-model="props.form.free_item_id" :options="items" label-by="name" value-by="id"
-                            :closeOnSelect="true" :searchable="true" :clearOnClose="true" placeholder="Select Item"
+                            :closeOnSelect="true" :searchable="true" :clearOnClose="true" :placeholder="$t('label.free_item')"
                             v-bind:class="errors.free_item_id ? 'invalid' : ''" />
                         <small class="db-field-alert" v-if="errors.free_item_id">{{ errors.free_item_id[0] }}</small>
+                    </div>
+                    <div class="form-col-12 sm:form-col-6" v-if="props.form.type === campaignTypeEnum.ITEM && sizes.length">
+                        <label for="free_item_variation_id" class="db-field-title required">{{ $t("label.size") }}</label>
+                        <vue-select class="db-field-control f-b-custom-select" id="free_item_variation_id"
+                            v-model="props.form.free_item_variation_id" :options="sizes" label-by="name" value-by="id"
+                            :closeOnSelect="true" :searchable="true" :clearOnClose="true" :placeholder="$t('label.size')"
+                            v-bind:class="errors.free_item_variation_id ? 'invalid' : ''" />
+                        <small class="db-field-alert" v-if="errors.free_item_variation_id">{{ errors.free_item_variation_id[0] }}</small>
                     </div>
                     <div class="form-col-12 sm:form-col-6">
                         <label for="start_date" class="db-field-title">{{ $t("label.start_date") }}</label>
@@ -161,10 +169,17 @@ export default {
             },
             errors: {},
             items: [],
+            sizes: [],
         };
     },
     mounted() {
         this.loadItems();
+        this.loadSizes(this.props.form.free_item_id);
+    },
+    watch: {
+        "props.form.free_item_id": function (itemId) {
+            this.loadSizes(itemId);
+        },
     },
     computed: {
         addButton: function () {
@@ -179,11 +194,48 @@ export default {
             return appService.onlyNumber(e);
         },
         loadItems: function () {
-            // Load items for the dropdown
             this.$store.dispatch("item/lists", { paginate: 0 }).then((res) => {
                 this.items = res.data.data;
             }).catch((err) => {
                 // Handle error
+            });
+        },
+        loadSizes: function (itemId) {
+            if (!itemId) {
+                this.sizes = [];
+                this.props.form.free_item_variation_id = null;
+                return;
+            }
+            this.$store.dispatch("item/show", itemId).then((res) => {
+                const grouped = res?.data?.data?.variations || {};
+                const sizes = [];
+                const otherOptions = [];
+                const sizeNames = ["size", "ölçü", "olcu", "размер"];
+                Object.keys(grouped).forEach((key) => {
+                    const group = grouped[key];
+                    const list = Array.isArray(group) ? group : Object.values(group || {});
+                    list.forEach((variation) => {
+                        const attributeName = variation.item_attribute && variation.item_attribute.name
+                            ? String(variation.item_attribute.name)
+                            : "";
+                        const option = {
+                            id: variation.id,
+                            name: attributeName ? attributeName + ": " + variation.name : variation.name,
+                        };
+                        if (sizeNames.includes(attributeName.trim().toLowerCase())) {
+                            sizes.push(option);
+                        } else {
+                            otherOptions.push(option);
+                        }
+                    });
+                });
+                this.sizes = sizes.length ? sizes : otherOptions;
+                const selected = Number(this.props.form.free_item_variation_id);
+                if (!sizes.some((size) => Number(size.id) === selected)) {
+                    this.props.form.free_item_variation_id = null;
+                }
+            }).catch(() => {
+                this.sizes = [];
             });
         },
         reset: function () {
@@ -196,6 +248,7 @@ export default {
                 type: campaignTypeEnum.PERCENTAGE,
                 discount_value: "",
                 free_item_id: null,
+                free_item_variation_id: null,
                 required_purchases: null,
                 status: statusEnum.ACTIVE,
                 start_date: "",

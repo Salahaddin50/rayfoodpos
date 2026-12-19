@@ -42,7 +42,7 @@ class CampaignService
             $orderType   = $request->get('order_type') ?? 'desc';
             $limit       = $request->get('limit') ? $request->get('limit') : '';
 
-            return Campaign::with('registrations')->where(function ($query) use ($requests) {
+            return Campaign::with(['registrations', 'freeItem', 'freeItemVariation'])->where(function ($query) use ($requests) {
                 foreach ($requests as $key => $request) {
                     if (in_array($key, $this->campaignFilter)) {
                         if ($key == "start_date") {
@@ -87,7 +87,8 @@ class CampaignService
                     'description'        => $request->description,
                     'type'               => $request->type,
                     'discount_value'     => $request->discount_value,
-                    'free_item_id'       => $request->free_item_id,
+                    'free_item_id'       => (int) $request->type === \App\Enums\CampaignType::ITEM ? $request->free_item_id : null,
+                    'free_item_variation_id' => (int) $request->type === \App\Enums\CampaignType::ITEM ? $request->free_item_variation_id : null,
                     'required_purchases' => $request->required_purchases,
                     'start_date'         => $request->start_date ? date('Y-m-d H:i:s', strtotime($request->start_date)) : null,
                     'end_date'           => $request->end_date ? date('Y-m-d H:i:s', strtotime($request->end_date)) : null,
@@ -115,7 +116,8 @@ class CampaignService
                 $campaign->description       = $request->description;
                 $campaign->type              = $request->type;
                 $campaign->discount_value    = $request->discount_value;
-                $campaign->free_item_id      = $request->free_item_id;
+                $campaign->free_item_id      = (int) $request->type === \App\Enums\CampaignType::ITEM ? $request->free_item_id : null;
+                $campaign->free_item_variation_id = (int) $request->type === \App\Enums\CampaignType::ITEM ? $request->free_item_variation_id : null;
                 $campaign->required_purchases = $request->required_purchases;
                 $campaign->start_date        = $request->start_date ? date('Y-m-d H:i:s', strtotime($request->start_date)) : null;
                 $campaign->end_date          = $request->end_date ? date('Y-m-d H:i:s', strtotime($request->end_date)) : null;
@@ -150,7 +152,7 @@ class CampaignService
     public function show(Campaign $campaign): Campaign
     {
         try {
-            return $campaign->load('registrations', 'freeItem');
+            return $campaign->load('registrations', 'freeItem', 'freeItemVariation');
         } catch (Exception $exception) {
             Log::info($exception->getMessage());
             throw new Exception(QueryExceptionLibrary::message($exception), 422);

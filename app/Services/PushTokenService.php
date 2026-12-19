@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CustomerDeviceToken;
+use App\Models\User;
+use Illuminate\Support\Facades\Schema;
+
+class PushTokenService
+{
+    public function customerTokens(): array
+    {
+        if (!Schema::hasTable('customer_device_tokens')) {
+            return [];
+        }
+
+        return CustomerDeviceToken::query()
+            ->pluck('token')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function excludeCustomerTokens(array $tokens): array
+    {
+        $customerTokens = array_flip($this->customerTokens());
+        $kept = [];
+
+        foreach ($tokens as $token) {
+            $token = trim((string) $token);
+            if ($token === '' || isset($customerTokens[$token]) || isset($kept[$token])) {
+                continue;
+            }
+            $kept[$token] = $token;
+        }
+
+        return array_values($kept);
+    }
+
+    public function detachFromStaff(string $token): void
+    {
+        $token = trim($token);
+        if ($token === '') {
+            return;
+        }
+
+        $users = User::withoutGlobalScopes()
+            ->where(function ($query) use ($token) {
+                $query->where('web_token', $token)
+                    ->orWhere('device_token', $token);
+                if (Schema::hasColumn('users', 'web_tokens')) {
+                    $query->orWhere('web_tokens', 'like', '%' . addcslashes($token, '%_\\') . '%');
+                }
+            })
+            ->get();
+
+        foreach ($users as $user) {
+            $changed = false;
+
+            if ((string) $user->web_token === $token) {
+                $user->web_token = null;
+                $changed = true;
+            }
+
+            if ((string) $user->device_token === $token) {
+                $user->device_token = null;
+                $changed = true;
+            }
+
+            $tokens = is_array($user->web_tokens) ? $user->web_tokens : [];
+            $filtered = array_values(array_filter($tokens, function ($stored) use ($token) {
+                return (string) $stored !== $token;
+            }));
+
+            if ($filtered !== array_values($tokens)) {
+                $user->web_tokens = $filtered;
+                $changed = true;
+                if (empty($user->web_token) && !empty($filtered)) {
+                    $user->web_token = $filtered[count($filtered) - 1];
+                }
+            }
+
+            if ($changed) {
+                $user->save();
+            }
+        }
+    }
+
+    public function detachFromCustomers(string $token): void
+    {
+        $token = trim($token);
+        if ($token === '' || !Schema::hasTable('customer_device_tokens')) {
+            return;
+        }
+
+        CustomerDeviceToken::where('token', $token)->delete();
+    }
+}

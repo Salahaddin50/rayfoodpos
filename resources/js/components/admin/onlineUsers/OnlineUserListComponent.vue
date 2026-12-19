@@ -502,12 +502,15 @@
                             <div class="flex justify-between items-center mb-2">
                                 <span class="text-sm font-medium text-gray-700">{{ $t("label.progress") || "Progress" }}:</span>
                                 <span class="text-sm text-gray-900 font-semibold">
-                                    {{ selectedCampaignUser.campaign_progress.current_progress || 0 }} / {{ selectedCampaignUser.campaign_progress.required_purchases || 0 }} {{ $t("label.orders") || "Orders" }}
+                                    {{ selectedCampaignUser.campaign_progress.current_progress || 0 }} / {{ selectedCampaignUser.campaign_progress.required_purchases || 0 }} {{ selectedCampaignUser.campaign_progress.counts_exact_item ? ($t("label.purchases") || "Purchases") : ($t("label.orders") || "Orders") }}
                                 </span>
                             </div>
                             <div v-if="selectedCampaignUser.campaign_progress.free_item" class="text-xs text-gray-600 mt-2">
                                 <strong>{{ $t("label.free_item") || "Free Item" }}:</strong> {{ selectedCampaignUser.campaign_progress.free_item.name }}
-                                <span v-if="selectedCampaignUser.campaign_progress.free_item.category_name" class="text-blue-600">
+                                <span v-if="selectedCampaignUser.campaign_progress.counts_exact_item" class="text-blue-600">
+                                    {{ $t("message.only_matching_item_counts", { item: selectedCampaignUser.campaign_progress.free_item.name }) }}
+                                </span>
+                                <span v-else-if="selectedCampaignUser.campaign_progress.free_item.category_name" class="text-blue-600">
                                     ({{ selectedCampaignUser.campaign_progress.free_item.category_name }})
                                 </span>
                             </div>

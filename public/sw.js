@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rayfood-pos-v5';
+const CACHE_NAME = 'rayfood-pos-v6';
 const PRECACHE = [
   '/themes/default/css/custom.css',
   '/themes/default/fonts/fontawesome/fontawesome.css',
@@ -90,7 +90,14 @@ self.addEventListener('push', (event) => {
 
   const notificationTitle = payload.notification?.title || payload.data?.title || 'Notification';
   const notificationBody = payload.notification?.body || payload.data?.body || '';
+  const topicName = payload.data?.topicName || payload.data?.topicname || '';
   const targetUrl = payload.data?.url || payload.fcmOptions?.link || payload.notification?.click_action || '/online';
+
+  // Admin new-order alerts stay on the admin panel. Customer PWAs show only
+  // notifications sent from Promo → Push Notifications.
+  if (topicName === 'new-order-found' || topicName === 'order-polling' || String(targetUrl).indexOf('/admin') === 0) {
+    return;
+  }
 
   const notificationOptions = {
     body: notificationBody,
@@ -124,7 +131,10 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const urlToOpen = event.notification.data?.url || '/online';
+  let urlToOpen = event.notification.data?.url || '/online';
+  if (String(urlToOpen).indexOf('/admin') === 0) {
+    urlToOpen = '/online';
+  }
   const fullUrl = new URL(urlToOpen, self.location.origin).href;
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

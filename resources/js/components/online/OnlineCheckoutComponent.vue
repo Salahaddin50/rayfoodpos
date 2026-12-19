@@ -196,10 +196,9 @@
                                 <div v-if="campaignStatus.current_progress === 0" class="text-center py-3">
                                     <div class="bg-blue-50 rounded-lg p-4 border border-blue-200">
                                         <p class="text-sm font-medium text-blue-900 leading-relaxed">
-                                            {{ $t('message.campaign_start_encouragement', { 
-                                                campaign: campaignStatus.campaign_name, 
-                                                category: campaignStatus.free_item?.category_name || 'eligible' 
-                                            }) }}
+                                            {{ campaignStatus.counts_exact_item
+                                                ? $t('message.campaign_start_encouragement_item', { campaign: campaignStatus.campaign_name, item: campaignStatus.free_item?.name || '' })
+                                                : $t('message.campaign_start_encouragement', { campaign: campaignStatus.campaign_name, category: campaignStatus.free_item?.category_name || 'eligible' }) }}
                                         </p>
                                     </div>
                                 </div>
@@ -219,9 +218,13 @@
                                         </div>
                                     </div>
                                     <p class="text-center text-sm text-gray-600 mb-2">
-                                        {{ campaignStatus.current_progress }} / {{ campaignStatus.required_purchases }} {{ $t('label.orders') }}
+                                        {{ campaignStatus.current_progress }} / {{ campaignStatus.required_purchases }} {{ campaignStatus.counts_exact_item ? $t('label.purchases') : $t('label.orders') }}
                                     </p>
-                                    <p v-if="campaignStatus.free_item && campaignStatus.free_item.category_name" class="text-center text-xs text-blue-600 mb-3">
+                                    <p v-if="campaignStatus.counts_exact_item && campaignStatus.free_item" class="text-center text-xs text-blue-600 mb-3">
+                                        <i class="lab lab-info-circle"></i>
+                                        {{ $t('message.only_matching_item_counts', { item: campaignStatus.free_item.name }) }}
+                                    </p>
+                                    <p v-else-if="campaignStatus.free_item && campaignStatus.free_item.category_name" class="text-center text-xs text-blue-600 mb-3">
                                         <i class="lab lab-info-circle"></i>
                                         {{ $t('message.only_category_orders_count', { category: campaignStatus.free_item.category_name }) }}
                                     </p>
@@ -229,7 +232,9 @@
                                     <!-- Not Yet Entitled -->
                                     <div v-if="campaignStatus.rewards_available === 0 && campaignStatus.free_item" class="text-center">
                                         <p class="text-sm text-gray-700">
-                                            {{ $t('message.order_x_more_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name }) }}
+                                            {{ campaignStatus.counts_exact_item
+                                                ? $t('message.buy_x_more_item_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name })
+                                                : $t('message.order_x_more_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name }) }}
                                         </p>
                                     </div>
                                 </div>

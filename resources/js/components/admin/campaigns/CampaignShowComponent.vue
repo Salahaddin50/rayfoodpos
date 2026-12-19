@@ -40,6 +40,18 @@
                         <span class="db-list-item-text w-full sm:w-1/2">{{ $t('label.buy_x_get_free', { count: campaign.required_purchases }) }}</span>
                     </div>
                 </div>
+                <div class="col-12 sm:col-6 !py-1.5" v-if="campaign.type === campaignTypeEnum.ITEM && campaign.free_item_label">
+                    <div class="db-list-item p-0">
+                        <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.free_item') }}</span>
+                        <span class="db-list-item-text w-full sm:w-1/2">{{ campaign.free_item_label }}</span>
+                    </div>
+                </div>
+                <div class="col-12 sm:col-6 !py-1.5" v-if="campaign.type === campaignTypeEnum.ITEM && campaign.free_item_size">
+                    <div class="db-list-item p-0">
+                        <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.size') }}</span>
+                        <span class="db-list-item-text w-full sm:w-1/2">{{ campaign.free_item_size }}</span>
+                    </div>
+                </div>
                 <div class="col-12 sm:col-6 !py-1.5" v-if="campaign.description">
                     <div class="db-list-item p-0">
                         <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.description') }}</span>

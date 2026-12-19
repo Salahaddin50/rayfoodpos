@@ -88,6 +88,15 @@ class OrderGotPushNotificationBuilder
                 'tokens_preview' => array_map(function($t) { return substr($t, 0, 20) . '...'; }, array_slice($fcmTokenArray, 0, 3))
             ]);
 
+            $beforeCustomerFilter = count($fcmTokenArray);
+            $fcmTokenArray = app(PushTokenService::class)->excludeCustomerTokens($fcmTokenArray);
+
+            \Log::info('OrderGotPushNotification: Staff tokens after customer filter', [
+                'order_id' => $this->orderId,
+                'before' => $beforeCustomerFilter,
+                'after' => count($fcmTokenArray),
+            ]);
+
             if (count($fcmTokenArray) > 0) {
                 try {
                     $notificationAlert = NotificationAlert::where(['language' => 'admin_and_branch_manager_new_order_message'])->first();

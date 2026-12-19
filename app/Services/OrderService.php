@@ -281,6 +281,7 @@ class OrderService
                 if (!empty($this->order->campaign_redeem_free_item_id)) {
                     $freeItem = Item::find($this->order->campaign_redeem_free_item_id);
                     if ($freeItem) {
+                        $campaign = $this->order->campaign_id ? \App\Models\Campaign::find($this->order->campaign_id) : null;
                         OrderItem::create([
                             'order_id'             => $this->order->id,
                             'branch_id'            => $this->order->branch_id,
@@ -292,7 +293,7 @@ class OrderService
                             'tax_type'             => TaxType::FIXED,
                             'tax_amount'           => 0,
                             'price'                => 0,
-                            'item_variations'      => json_encode([]),
+                            'item_variations'      => app(CampaignItemRule::class)->orderVariationJson($campaign),
                             'item_extras'          => json_encode([]),
                             'instruction'          => 'Campaign free item',
                             'item_variation_total' => 0,
@@ -612,19 +613,8 @@ class OrderService
 
                         if ($isActive && $inStart && $inEnd) {
                             $orderData['campaign_id'] = $campaign->id;
-                            // Load free item with category for snapshot
-                            $freeItemData = null;
-                            if ($campaign->free_item_id) {
-                                $freeItem = \App\Models\Item::with('category')->find($campaign->free_item_id);
-                                if ($freeItem) {
-                                    $freeItemData = [
-                                        'id' => $freeItem->id,
-                                        'name' => $freeItem->name,
-                                        'category_id' => $freeItem->item_category_id,
-                                        'category_name' => $freeItem->category->name ?? null,
-                                    ];
-                                }
-                            }
+                            $itemRule = app(CampaignItemRule::class);
+                            $freeItemData = $itemRule->freeItemPayload($campaign);
                             
                             $orderData['campaign_snapshot'] = json_encode([
                                 'id' => $campaign->id,
@@ -633,6 +623,7 @@ class OrderService
                                 'discount_value' => (float) $campaign->discount_value,
                                 'required_purchases' => (int) ($campaign->required_purchases ?? 0),
                                 'free_item_id' => $campaign->free_item_id,
+                                'free_item_variation_id' => $campaign->free_item_variation_id,
                                 'free_item' => $freeItemData,
                                 'start_date' => $campaign->start_date,
                                 'end_date' => $campaign->end_date,
@@ -698,27 +689,10 @@ class OrderService
                                     $ordersQuery->where('order_datetime', '<=', $campaign->end_date . ' 23:59:59');
                                 }
 
-                                // IMPORTANT: Only count orders that contain items from the free item's category
-                                // This prevents users from buying cheap items (like fries) to qualify for expensive free items (like pizza)
-                                if ($campaign->free_item_id) {
-                                    $freeItem = \App\Models\Item::with('category')->find($campaign->free_item_id);
-                                    if ($freeItem && $freeItem->item_category_id) {
-                                        // Use whereHas to filter orders that have at least one item from the required category
-                                        $ordersQuery->whereHas('orderItems', function($q) use ($freeItem) {
-                                            $q->whereHas('item', function($itemQuery) use ($freeItem) {
-                                                $itemQuery->where('item_category_id', $freeItem->item_category_id);
-                                            });
-                                        });
-                                        
-                                        \Log::info('Filtering orders by category', [
-                                            'free_item_id' => $campaign->free_item_id,
-                                            'free_item_category_id' => $freeItem->item_category_id,
-                                            'free_item_category_name' => $freeItem->category->name ?? 'N/A',
-                                        ]);
-                                    }
-                                }
+                                $itemRule = $itemRule ?? app(CampaignItemRule::class);
+                                $itemRule->applyLegacyCategoryFilter($ordersQuery, $campaign);
 
-                                $completedCount = (int) $ordersQuery->count();
+                                $completedCount = $itemRule->countPurchases($ordersQuery, $campaign);
                                 $earnedRewards = (int) floor($completedCount / $requiredPurchases);
 
                                 // Already redeemed rewards (stored on orders)
@@ -744,7 +718,7 @@ class OrderService
                                     'redeem_requested' => $campaignRedeemRequested,
                                 ]);
 
-                                if ($available > 0 && $campaign->free_item_id) {
+                                if ($available > 0 && $itemRule->canRedeem($campaign)) {
                                     $orderData['campaign_redeem_free_item_id'] = (int) $campaign->free_item_id;
                                 }
                             }
@@ -865,7 +839,8 @@ class OrderService
                     ]);
                     
                     if ($freeItem) {
-                        // Add base item (no variations, no extras) as free
+                        $campaign = $this->order->campaign_id ? \App\Models\Campaign::find($this->order->campaign_id) : null;
+                        // Add the campaign product and size as a free line
                         $itemsArray[$i] = [
                             'order_id'             => $this->order->id,
                             'branch_id'            => $request->branch_id,
@@ -877,7 +852,7 @@ class OrderService
                             'tax_type'             => TaxType::FIXED,
                             'tax_amount'           => 0,
                             'price'                => 0, // Free item - campaign reward
-                            'item_variations'      => json_encode([]),
+                            'item_variations'      => app(CampaignItemRule::class)->orderVariationJson($campaign),
                             'item_extras'          => json_encode([]),
                             'instruction'          => 'Free - Campaign Reward',
                             'item_variation_total' => 0,

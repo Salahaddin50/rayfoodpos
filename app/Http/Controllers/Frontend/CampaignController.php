@@ -45,7 +45,7 @@ class CampaignController extends Controller
                 }
             }
             
-            $campaignsQuery = Campaign::with(['freeItem:id,name,item_category_id', 'freeItem.category:id,name'])
+            $campaignsQuery = Campaign::with(['freeItem:id,name,item_category_id', 'freeItem.category:id,name', 'freeItemVariation'])
                 ->where('status', 5) // Active status
                 ->where(function ($query) {
                     // Only filter by end_date - show upcoming campaigns too
@@ -58,9 +58,10 @@ class CampaignController extends Controller
                 $campaignsQuery->whereNotIn('id', $completedCampaignIds);
             }
             
+            $itemRule = app(\App\Services\CampaignItemRule::class);
             $campaigns = $campaignsQuery->orderBy('name')
                 ->get()
-                ->map(function ($campaign) {
+                ->map(function ($campaign) use ($itemRule) {
                     // Format discount value nicely (remove trailing zeros)
                     $discountValue = $campaign->discount_value;
                     if ($discountValue == floor($discountValue)) {
@@ -75,12 +76,9 @@ class CampaignController extends Controller
                         'type_name'          => $campaign->type == CampaignType::PERCENTAGE ? 'percentage' : 'item',
                         'discount_value'     => $discountValue,
                         'free_item_id'       => $campaign->free_item_id,
-                        'free_item'          => $campaign->freeItem ? [
-                            'id'         => $campaign->freeItem->id,
-                            'name'       => $campaign->freeItem->name,
-                            'category_id' => $campaign->freeItem->item_category_id,
-                            'category_name' => $campaign->freeItem->category->name ?? null,
-                        ] : null,
+                        'free_item_variation_id' => $campaign->free_item_variation_id,
+                        'counts_exact_item'  => $itemRule->usesExactItem($campaign),
+                        'free_item'          => $itemRule->freeItemPayload($campaign),
                         'required_purchases' => $campaign->required_purchases,
                         'start_date'         => $campaign->start_date,
                         'end_date'           => $campaign->end_date,
@@ -416,12 +414,7 @@ class CampaignController extends Controller
                                 'is_completed'       => true,
                                 'completed_at'       => $completedCampaign->completed_at->format('Y-m-d H:i:s'),
                                 'message'            => 'Congratulations! You have completed this campaign.',
-                                'free_item'          => $campaign->freeItem ? [
-                                    'id'            => $campaign->freeItem->id,
-                                    'name'          => $campaign->freeItem->name,
-                                    'category_id'  => $campaign->freeItem->item_category_id,
-                                    'category_name' => $campaign->freeItem->category->name ?? null,
-                                ] : null,
+                                'free_item'          => app(\App\Services\CampaignItemRule::class)->freeItemPayload($campaign),
                                 'activities'         => $completedUser
                                     ? CampaignActivity::listForOnlineUser((int) $completedUser->id, 200)
                                     : [],
@@ -541,28 +534,11 @@ class CampaignController extends Controller
                 $ordersQuery->where('order_datetime', '<=', $campaign->end_date . ' 23:59:59');
             }
 
-            // IMPORTANT: Only count orders that contain items from the free item's category
-            // This prevents users from buying cheap items (like fries) to qualify for expensive free items (like pizza)
-            if ($campaign->free_item_id) {
-                $freeItem = \App\Models\Item::with('category')->find($campaign->free_item_id);
-                if ($freeItem && $freeItem->item_category_id) {
-                    // Use whereHas to filter orders that have at least one item from the required category
-                    $ordersQuery->whereHas('orderItems', function($q) use ($freeItem) {
-                        $q->whereHas('item', function($itemQuery) use ($freeItem) {
-                            $itemQuery->where('item_category_id', $freeItem->item_category_id);
-                        });
-                    });
-                    
-                    \Log::info('Campaign progress - Filtering orders by category', [
-                        'free_item_id' => $campaign->free_item_id,
-                        'free_item_category_id' => $freeItem->item_category_id,
-                        'free_item_category_name' => $freeItem->category->name ?? 'N/A',
-                    ]);
-                }
-            }
+            $itemRule = app(\App\Services\CampaignItemRule::class);
+            $itemRule->applyLegacyCategoryFilter($ordersQuery, $campaign);
 
             // Use manual order count if set, otherwise calculate from orders
-            $calculatedOrderCount = $ordersQuery->count();
+            $calculatedOrderCount = $itemRule->countPurchases($ordersQuery, $campaign);
             $orderCount = $onlineUser->campaign_manual_order_count !== null 
                 ? $onlineUser->campaign_manual_order_count 
                 : $calculatedOrderCount;
@@ -637,12 +613,8 @@ class CampaignController extends Controller
                     'total_orders'       => $orderCount,
                     'rewards_available'  => $rewardsAvailable,
                     'redeemed_count'     => $redeemedCount,
-                    'free_item'          => $campaign->freeItem ? [
-                        'id'            => $campaign->freeItem->id,
-                        'name'          => $campaign->freeItem->name,
-                        'category_id'   => $campaign->freeItem->item_category_id,
-                        'category_name' => $campaign->freeItem->category->name ?? null,
-                    ] : null,
+                    'counts_exact_item'  => $itemRule->usesExactItem($campaign),
+                    'free_item'          => $itemRule->freeItemPayload($campaign),
                     'is_complete'        => $progressForRewards >= $requiredPurchases,
                     'is_completed'       => $isCompleted, // Check completion record
                     'activities'         => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
