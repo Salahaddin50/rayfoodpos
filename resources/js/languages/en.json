@@ -920,6 +920,7 @@
         "you_are_entitled_free_item": "You are entitled to a FREE {item}!",
         "campaign_start_encouragement": "🎯 You're participating in {campaign}! Start ordering {category} items to earn your free reward!",
         "add_free_item_to_order": "Add free item to this order",
+        "make_one_pizza_free_on_bill": "Make one {item} free on this bill",
         "coupon_add": "Coupon Add Successfully.",
         "coupon_delete": "Coupon Delete Successfully.",
         "order_confirm": "Your order is currently confirmed as",

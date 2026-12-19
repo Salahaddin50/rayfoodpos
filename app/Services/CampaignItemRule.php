@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CampaignType;
+use App\Enums\TaxType;
 use App\Models\Campaign;
 use App\Models\Item;
 use App\Models\ItemVariation;
@@ -149,6 +150,120 @@ class CampaignItemRule
         return $this->lineHasVariation($line, (int) $campaign->free_item_variation_id);
     }
 
+    public function requestItemQualifies(Campaign $campaign, object|array $item): bool
+    {
+        $itemId = (int) $this->requestItemValue($item, 'item_id', 0);
+        if ($itemId !== (int) $campaign->free_item_id) {
+            return false;
+        }
+
+        $lineTotal = (float) $this->requestItemValue($item, 'total_price', 0);
+        $unitPrice = (float) $this->requestItemValue($item, 'item_price', 0);
+        if ($lineTotal <= 0 && $unitPrice <= 0) {
+            return false;
+        }
+
+        if (!$campaign->free_item_variation_id) {
+            return true;
+        }
+
+        return $this->requestItemHasVariation($item, (int) $campaign->free_item_variation_id);
+    }
+
+    public function requestItemUnitPrice(object|array $item): float
+    {
+        $quantity = max(1, (int) $this->requestItemValue($item, 'quantity', 1));
+        $lineTotal = (float) $this->requestItemValue($item, 'total_price', 0);
+        if ($lineTotal > 0) {
+            return round($lineTotal / $quantity, 6);
+        }
+
+        return round(
+            (float) $this->requestItemValue($item, 'item_price', 0)
+            + (float) $this->requestItemValue($item, 'item_variation_total', 0)
+            + (float) $this->requestItemValue($item, 'item_extra_total', 0),
+            6
+        );
+    }
+
+    public function matchingRequestItemUnitPrice(Campaign $campaign, $requestItems): float
+    {
+        if (!is_iterable($requestItems)) {
+            return 0;
+        }
+
+        foreach ($requestItems as $item) {
+            if ($this->requestItemQualifies($campaign, $item)) {
+                return $this->requestItemUnitPrice($item);
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Make one matching pizza free on the bill.
+     * A quantity of 2 becomes 1 paid pizza plus 1 free pizza.
+     */
+    public function makeOneMatchingUnitFree(Campaign $campaign, array $itemsArray): array
+    {
+        foreach ($itemsArray as $index => $line) {
+            $probe = new OrderItem();
+            $probe->item_id = $line['item_id'] ?? 0;
+            $probe->price = $line['price'] ?? 0;
+            $probe->item_variations = $line['item_variations'] ?? '[]';
+            if (!$this->lineQualifies($campaign, $probe)) {
+                continue;
+            }
+
+            $quantity = max(1, (int) ($line['quantity'] ?? 1));
+            $unitPrice = $quantity > 0 ? ((float) ($line['total_price'] ?? 0) / $quantity) : 0;
+            if ($unitPrice <= 0) {
+                $unitPrice = (float) ($line['price'] ?? 0)
+                    + (float) ($line['item_variation_total'] ?? 0)
+                    + (float) ($line['item_extra_total'] ?? 0);
+            }
+            if ($unitPrice <= 0) {
+                continue;
+            }
+
+            $freeLine = $line;
+            $freeLine['quantity'] = 1;
+            $freeLine['price'] = 0;
+            $freeLine['discount'] = 0;
+            $freeLine['tax_amount'] = 0;
+            $freeLine['item_variation_total'] = 0;
+            $freeLine['item_extra_total'] = 0;
+            $freeLine['total_price'] = 0;
+            $freeLine['instruction'] = 'Free - Campaign Reward';
+
+            if ($quantity > 1) {
+                $paidQuantity = $quantity - 1;
+                $paidTotal = round($unitPrice * $paidQuantity, 6);
+                $itemsArray[$index]['quantity'] = $paidQuantity;
+                $itemsArray[$index]['total_price'] = $paidTotal;
+                if ((int) ($line['tax_type'] ?? 0) === TaxType::PERCENTAGE) {
+                    $itemsArray[$index]['tax_amount'] = ($paidTotal * (float) ($line['tax_rate'] ?? 0)) / 100;
+                }
+                $itemsArray[] = $freeLine;
+            } else {
+                $itemsArray[$index] = array_merge($line, $freeLine);
+            }
+
+            return [
+                'items' => array_values($itemsArray),
+                'amount' => round($unitPrice, 6),
+                'applied' => true,
+            ];
+        }
+
+        return [
+            'items' => $itemsArray,
+            'amount' => 0,
+            'applied' => false,
+        ];
+    }
+
     public function freeItemPayload(?Campaign $campaign): ?array
     {
         if (!$campaign || !$campaign->free_item_id) {
@@ -258,5 +373,36 @@ class CampaignItemRule
         }
 
         return false;
+    }
+
+    private function requestItemHasVariation(object|array $item, int $variationId): bool
+    {
+        $variations = $this->requestItemValue($item, 'item_variations', []);
+        if (is_string($variations)) {
+            $variations = json_decode($variations, true);
+        }
+        if (!is_array($variations)) {
+            return false;
+        }
+
+        foreach ($variations as $variation) {
+            $variationIdValue = is_array($variation)
+                ? ($variation['id'] ?? 0)
+                : (is_object($variation) ? ($variation->id ?? 0) : $variation);
+            if ((int) $variationIdValue === $variationId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function requestItemValue(object|array $item, string $key, mixed $default = null): mixed
+    {
+        if (is_array($item)) {
+            return $item[$key] ?? $default;
+        }
+
+        return $item->{$key} ?? $default;
     }
 }

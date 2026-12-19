@@ -742,6 +742,25 @@ class OrderService
                     );
                 }
 
+                // If the cart already has the campaign pizza, one of those pizzas is billed at 0.
+                $campaignFreePizzaAmount = 0.0;
+                if (!empty($orderData['campaign_redeem_free_item_id']) && !empty($orderData['campaign_id'])) {
+                    $redeemCampaign = \App\Models\Campaign::find($orderData['campaign_id']);
+                    if ($redeemCampaign) {
+                        $campaignFreePizzaAmount = app(CampaignItemRule::class)->matchingRequestItemUnitPrice(
+                            $redeemCampaign,
+                            json_decode($request->items)
+                        );
+                    }
+                }
+                if ($campaignFreePizzaAmount > 0) {
+                    $orderData['subtotal'] = max(0, round(((float) ($orderData['subtotal'] ?? $request->subtotal ?? 0)) - $campaignFreePizzaAmount, 6));
+                    $orderData['total'] = max(0, round(((float) ($orderData['total'] ?? $request->total ?? 0)) - $campaignFreePizzaAmount, 6));
+                    if ((float) $orderData['total'] <= 0) {
+                        $orderData['payment_status'] = PaymentStatus::PAID;
+                    }
+                }
+
                 $payableBeforeCashback = (float) ($orderData['total'] ?? $request->total ?? 0);
                 $cashbackQuote = app(OnlineUserService::class)->quoteCashbackRedeem(
                     $normalizedWhatsApp,
@@ -841,40 +860,49 @@ class OrderService
                     throw new Exception("Order total validation failed. Please refresh and try again.", 422);
                 }
 
-                // Add free item from campaign if user is redeeming
+                // Redeem: make one matching cart pizza free. If none is in the cart, add the free pizza.
                 if (isset($orderData['campaign_redeem_free_item_id'])) {
                     $freeItemId = (int) $orderData['campaign_redeem_free_item_id'];
-                    $freeItem = Item::find($freeItemId);
-                    
-                    \Log::info('Adding free campaign item', [
-                        'free_item_id' => $freeItemId,
-                        'found' => $freeItem ? true : false,
-                        'name' => $freeItem?->name,
-                    ]);
-                    
-                    if ($freeItem) {
-                        $campaign = $this->order->campaign_id ? \App\Models\Campaign::find($this->order->campaign_id) : null;
-                        // Add the campaign product and size as a free line
-                        $itemsArray[$i] = [
-                            'order_id'             => $this->order->id,
-                            'branch_id'            => $request->branch_id,
-                            'item_id'              => $freeItemId,
-                            'quantity'             => 1,
-                            'discount'             => 0,
-                            'tax_name'             => null,
-                            'tax_rate'             => 0,
-                            'tax_type'             => TaxType::FIXED,
-                            'tax_amount'           => 0,
-                            'price'                => 0, // Free item - campaign reward
-                            'item_variations'      => app(CampaignItemRule::class)->orderVariationJson($campaign),
-                            'item_extras'          => json_encode([]),
-                            'instruction'          => 'Free - Campaign Reward',
-                            'item_variation_total' => 0,
-                            'item_extra_total'     => 0,
-                            'total_price'          => 0,
-                        ];
-                        $i++;
-                        \Log::info('Free campaign item added to order items', ['item_id' => $freeItemId]);
+                    $campaign = $this->order->campaign_id ? \App\Models\Campaign::find($this->order->campaign_id) : null;
+                    $itemRule = app(CampaignItemRule::class);
+                    $madeExistingPizzaFree = false;
+
+                    if ($campaign) {
+                        $freeResult = $itemRule->makeOneMatchingUnitFree($campaign, $itemsArray);
+                        $itemsArray = $freeResult['items'];
+                        $madeExistingPizzaFree = (bool) $freeResult['applied'];
+                    }
+
+                    if (!$madeExistingPizzaFree) {
+                        $freeItem = Item::find($freeItemId);
+
+                        \Log::info('Adding free campaign item', [
+                            'free_item_id' => $freeItemId,
+                            'found' => $freeItem ? true : false,
+                            'name' => $freeItem?->name,
+                        ]);
+
+                        if ($freeItem) {
+                            $itemsArray[] = [
+                                'order_id'             => $this->order->id,
+                                'branch_id'            => $request->branch_id,
+                                'item_id'              => $freeItemId,
+                                'quantity'             => 1,
+                                'discount'             => 0,
+                                'tax_name'             => null,
+                                'tax_rate'             => 0,
+                                'tax_type'             => TaxType::FIXED,
+                                'tax_amount'           => 0,
+                                'price'                => 0,
+                                'item_variations'      => $itemRule->orderVariationJson($campaign),
+                                'item_extras'          => json_encode([]),
+                                'instruction'          => 'Free - Campaign Reward',
+                                'item_variation_total' => 0,
+                                'item_extra_total'     => 0,
+                                'total_price'          => 0,
+                            ];
+                            \Log::info('Free campaign item added to order items', ['item_id' => $freeItemId]);
+                        }
                     }
                 }
 

@@ -908,6 +908,7 @@
         "you_are_entitled_free_item": "Siz PULSUZ {item} qazandınız!",
         "campaign_start_encouragement": "🎯 Siz {campaign} kampaniyasında iştirak edirsiniz! Pulsuz mükafat qazanmaq üçün {category} məhsullarından sifariş verməyə başlayın!",
         "add_free_item_to_order": "Pulsuz məhsulu bu sifarişə əlavə et",
+        "make_one_pizza_free_on_bill": "Bu hesabda bir {item} pulsuz olsun",
         "coupon_add": "Kupon Uğurla Əlavə Edildi.",
         "coupon_delete": "Kupon Uğurla Silindi.",
         "order_confirm": "Sifarişiniz hal-hazırda təsdiqləndi",

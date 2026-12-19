@@ -901,6 +901,7 @@
         "you_are_entitled_free_item": "Вы получаете БЕСПЛАТНЫЙ {item}!",
         "campaign_start_encouragement": "🎯 Вы участвуете в кампании {campaign}! Начните заказывать товары категории {category}, чтобы получить бесплатную награду!",
         "add_free_item_to_order": "Добавить бесплатный товар в заказ",
+        "make_one_pizza_free_on_bill": "Сделать одну {item} бесплатной в этом счёте",
         "coupon_add": "Купон успешно добавлен.",
         "coupon_delete": "Купон успешно удален.",
         "order_confirm": "Ваш заказ в настоящее время подтвержден как",

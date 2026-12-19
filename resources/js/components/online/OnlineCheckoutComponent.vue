@@ -254,7 +254,9 @@
                                             class="w-5 h-5 rounded border-green-400 text-green-600 focus:ring-green-500"
                                         />
                                         <span class="text-sm text-green-900 font-medium">
-                                            {{ $t('message.add_free_item_to_order') }}
+                                            {{ cartHasCampaignItem
+                                                ? $t('message.make_one_pizza_free_on_bill', { item: campaignStatus.free_item.name })
+                                                : $t('message.add_free_item_to_order') }}
                                         </span>
                                     </label>
                                 </div>
@@ -287,7 +289,7 @@
                                 {{ $t('label.cart_summary') }}
                             </h3>
                             <div class="pl-3">
-                                <div v-for="cart in carts"
+                                <div v-for="(cart, cartIndex) in carts" :key="cartIndex"
                                     class="mb-3 pb-3 border-b last:mb-0 last:pb-0 last:border-b-0 border-gray-2">
                                     <div class="flex items-center gap-3 relative">
                                         <h3
@@ -311,10 +313,13 @@
                                             </p>
                                             <h4 class="text-xs font-semibold">
                                                 {{
-                                                    currencyFormat(cart.total, setting.site_digit_after_decimal_point,
+                                                    currencyFormat(cartDisplayTotal(cart, cartIndex), setting.site_digit_after_decimal_point,
                                                         setting.site_default_currency_symbol, setting.site_currency_position)
                                                 }}
                                             </h4>
+                                            <p v-if="isCampaignFreeCartLine(cartIndex)" class="text-xs text-green-600 font-medium">
+                                                {{ $t('label.free_campaign_reward') }}
+                                            </p>
                                         </div>
                                     </div>
                                     <ul v-if="cart.item_extras.extras.length > 0 || cart.instruction !== ''"
@@ -341,7 +346,7 @@
                                 </div>
                             </div>
                             <!-- Free Item (Campaign Reward) - Only show if campaign is active and not completed -->
-                            <div v-if="campaignRedeem && campaignStatus && campaignStatus.free_item && !campaignStatus.is_completed" 
+                            <div v-if="campaignRedeem && campaignStatus && campaignStatus.free_item && !campaignStatus.is_completed && !cartHasCampaignItem" 
                                 class="mb-3 pb-3 border-b border-green-200 bg-green-50 rounded-lg p-2">
                                 <div class="flex items-center gap-3 relative">
                                     <h3 class="absolute top-2 ltr:-left-1 rtl:-right-1 text-xs w-[22px] h-[22px] leading-[22px] text-center rounded-full text-white bg-green-600">
@@ -372,6 +377,17 @@
                                         <span class="text-sm leading-6 capitalize">
                                             {{
                                                 currencyFormat(subtotal, setting.site_digit_after_decimal_point,
+                                                    setting.site_default_currency_symbol, setting.site_currency_position)
+                                            }}
+                                        </span>
+                                    </li>
+                                    <li v-if="campaignFreePizzaAmount > 0" class="flex items-center justify-between text-green-600">
+                                        <span class="text-sm leading-6 capitalize">
+                                            {{ $t('label.free_campaign_reward') }}
+                                        </span>
+                                        <span class="text-sm leading-6 capitalize font-medium">
+                                            -{{
+                                                currencyFormat(campaignFreePizzaAmount, setting.site_digit_after_decimal_point,
                                                     setting.site_default_currency_symbol, setting.site_currency_position)
                                             }}
                                         </span>
@@ -552,8 +568,32 @@ export default {
             }
             return 0;
         },
+        campaignFreeCartIndex: function () {
+            if (!this.campaignRedeem || !this.campaignStatus || this.campaignStatus.is_completed) return -1;
+            const freeItem = this.campaignStatus.free_item;
+            if (!freeItem || !freeItem.id) return -1;
+            const itemId = Number(freeItem.id);
+            const variationId = freeItem.variation_id ? Number(freeItem.variation_id) : null;
+            return (this.carts || []).findIndex((cart) => {
+                if (Number(cart.item_id) !== itemId) return false;
+                if (!variationId) return true;
+                const variations = cart.item_variations && cart.item_variations.variations
+                    ? Object.values(cart.item_variations.variations)
+                    : [];
+                return variations.some((id) => Number(id) === variationId);
+            });
+        },
+        campaignFreePizzaAmount: function () {
+            if (this.campaignFreeCartIndex < 0) return 0;
+            const cart = this.carts[this.campaignFreeCartIndex];
+            const quantity = Number(cart?.quantity) || 1;
+            return Math.max(0, parseFloat(cart?.total || 0) / quantity);
+        },
+        billSubtotal: function () {
+            return Math.max(0, parseFloat(this.subtotal || 0) - this.campaignFreePizzaAmount);
+        },
         total: function () {
-            return parseFloat(this.subtotal) + parseFloat(this.pickupCost);
+            return parseFloat(this.billSubtotal) + parseFloat(this.pickupCost);
         },
         campaignDiscountPreview: function () {
             if (!this.campaignStatus || this.campaignStatus.type !== 'percentage') return 0;
@@ -723,6 +763,14 @@ export default {
         },
     },
     methods: {
+        isCampaignFreeCartLine: function (cartIndex) {
+            return this.campaignFreeCartIndex === cartIndex;
+        },
+        cartDisplayTotal: function (cart, cartIndex) {
+            if (!this.isCampaignFreeCartLine(cartIndex)) return cart.total;
+            const quantity = Number(cart.quantity) || 1;
+            return Math.max(0, parseFloat(cart.total || 0) - (parseFloat(cart.total || 0) / quantity));
+        },
         currencyFormat: function (amount, decimal, currency, position) {
             return appService.currencyFormat(amount, decimal, currency, position);
         },
@@ -779,7 +827,7 @@ export default {
                     const campaign = res.data && res.data.status ? res.data.data : null;
                     if (campaign && campaign.campaign_id && (campaign.type === 'percentage' || campaign.type === 'item')) {
                         this.campaignStatus = campaign;
-                        this.campaignRedeem = false;
+                        this.campaignRedeem = Number(campaign.rewards_available || 0) > 0 && this.cartHasCampaignItem;
                     } else {
                         this.campaignStatus = null;
                         this.campaignRedeem = false;
