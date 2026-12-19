@@ -1446,9 +1446,14 @@ export default {
         /**
          * Banner tap: if app already installed → open join.
          * Otherwise show the mandatory install modal (message + Install only).
+         * iPhone/iPad cannot show that install prompt, so the join opens directly.
          */
         requirePwaThen: async function (action) {
             if (await this.detectInstalledPwa()) {
+                this.openPromoAction(action);
+                return;
+            }
+            if (this.isIOSDevice()) {
                 this.openPromoAction(action);
                 return;
             }
