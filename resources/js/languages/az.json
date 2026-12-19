@@ -738,7 +738,9 @@
         "free_campaign_reward": "PULSUZ - Kampaniya Mükafatı",
         "campaign_progress": "Kampaniya İrəliləyişi",
         "campaign_completed": "Kampaniya Tamamlandı",
-        "campaign_discount": "Kampaniya Endirimi"
+        "campaign_discount": "Kampaniya Endirimi",
+        "current_orders": "Cari Sifarişlər",
+        "past_orders": "Keçmiş Sifarişlər"
     },
     "button": {
         "add": "Əlavə",

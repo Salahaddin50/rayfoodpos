@@ -209,17 +209,29 @@ class OnlineUserService
             }
 
             $orderId = (int) $order->id;
+            $campaign = \App\Models\Campaign::find($order->campaign_id);
+            $itemRule = app(\App\Services\CampaignItemRule::class);
+            $orderCounts = true;
+            if ($campaign && (int) $campaign->type === \App\Enums\CampaignType::ITEM) {
+                $order->loadMissing(['orderItems.item']);
+                $orderCounts = $itemRule->orderQualifies($campaign, $order);
+            }
+
             $alreadyLogged = CampaignActivity::tableReady()
                 && CampaignActivity::where('order_id', $orderId)
                     ->where('type', CampaignActivity::TYPE_ORDER)
                     ->exists();
 
-            if (!$alreadyLogged) {
+            if ($orderCounts && !$alreadyLogged) {
+                $summary = $campaign ? $itemRule->qualifyingSummary($campaign, $order) : '';
+                $note = 'Paid order #' . ($order->order_serial_no ?? $orderId);
+                $note .= $summary !== '' ? (' counted ' . $summary) : ' counted for campaign';
+
                 CampaignActivity::log(
                     $onlineUser,
                     CampaignActivity::TYPE_ORDER,
                     CampaignActivity::SOURCE_SYSTEM,
-                    'Paid order #' . ($order->order_serial_no ?? $orderId) . ' counted for campaign',
+                    $note,
                     (int) $order->campaign_id,
                     $orderId
                 );

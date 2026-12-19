@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\CampaignType;
 use App\Models\Campaign;
 use App\Models\Item;
 use App\Models\ItemVariation;
+use App\Models\Order;
 use App\Models\OrderItem;
 
 class CampaignItemRule
@@ -57,6 +59,77 @@ class CampaignItemRule
         }
 
         return $count;
+    }
+
+    public function orderQualifies(Campaign $campaign, Order $order): bool
+    {
+        if ((int) $campaign->type !== CampaignType::ITEM) {
+            return true;
+        }
+
+        $order->loadMissing(['orderItems.item']);
+
+        if ($this->usesExactItem($campaign)) {
+            foreach ($order->orderItems as $line) {
+                if ($this->lineQualifies($campaign, $line)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (!$campaign->free_item_id) {
+            return true;
+        }
+
+        $freeItem = Item::find($campaign->free_item_id);
+        if (!$freeItem || !$freeItem->item_category_id) {
+            return true;
+        }
+
+        foreach ($order->orderItems as $line) {
+            if ($line->item && (int) $line->item->item_category_id === (int) $freeItem->item_category_id) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function qualifyingSummary(Campaign $campaign, Order $order): string
+    {
+        if ((int) $campaign->type !== CampaignType::ITEM || !$this->orderQualifies($campaign, $order)) {
+            return '';
+        }
+
+        $order->loadMissing(['orderItems.item']);
+        $parts = [];
+
+        if ($this->usesExactItem($campaign)) {
+            $quantity = 0;
+            foreach ($order->orderItems as $line) {
+                if ($this->lineQualifies($campaign, $line)) {
+                    $quantity += max(0, (int) $line->quantity);
+                }
+            }
+
+            $name = $this->freeItemPayload($campaign)['name'] ?? '';
+            return $quantity > 0 && $name !== '' ? ($quantity . ' × ' . $name) : '';
+        }
+
+        $freeItem = $campaign->free_item_id ? Item::find($campaign->free_item_id) : null;
+        foreach ($order->orderItems as $line) {
+            if (!$line->item) {
+                continue;
+            }
+            if ($freeItem && $freeItem->item_category_id && (int) $line->item->item_category_id !== (int) $freeItem->item_category_id) {
+                continue;
+            }
+            $parts[] = max(0, (int) $line->quantity) . ' × ' . $line->item->name;
+        }
+
+        return implode(', ', $parts);
     }
 
     public function lineQualifies(Campaign $campaign, OrderItem $line): bool

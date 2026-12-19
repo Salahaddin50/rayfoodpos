@@ -56,6 +56,11 @@ class CampaignActivity extends Model
         return $this->belongsTo(Campaign::class, 'campaign_id', 'id');
     }
 
+    public function order()
+    {
+        return $this->belongsTo(Order::class, 'order_id', 'id')->withoutGlobalScopes();
+    }
+
     public static function tableReady(): bool
     {
         try {
@@ -109,14 +114,10 @@ class CampaignActivity extends Model
                 return [];
             }
 
-            return self::with(['campaign', 'onlineUser'])
-                ->where('online_user_id', $onlineUserId)
-                ->orderByDesc('id')
-                ->limit($limit)
-                ->get()
-                ->map(fn (self $activity) => $activity->toListArray())
-                ->values()
-                ->all();
+            return self::present(
+                self::with(['campaign', 'onlineUser'])->where('online_user_id', $onlineUserId),
+                $limit
+            );
         } catch (\Throwable $e) {
             Log::warning('CampaignActivity::listForOnlineUser failed', [
                 'online_user_id' => $onlineUserId,
@@ -133,14 +134,10 @@ class CampaignActivity extends Model
                 return [];
             }
 
-            return self::with(['campaign', 'onlineUser'])
-                ->where('branch_id', $branchId)
-                ->orderByDesc('id')
-                ->limit($limit)
-                ->get()
-                ->map(fn (self $activity) => $activity->toListArray())
-                ->values()
-                ->all();
+            return self::present(
+                self::with(['campaign', 'onlineUser'])->where('branch_id', $branchId),
+                $limit
+            );
         } catch (\Throwable $e) {
             Log::warning('CampaignActivity::listForBranch failed', [
                 'branch_id' => $branchId,
@@ -157,14 +154,10 @@ class CampaignActivity extends Model
                 return [];
             }
 
-            return self::with(['campaign', 'onlineUser'])
-                ->where('campaign_id', $campaignId)
-                ->orderByDesc('id')
-                ->limit($limit)
-                ->get()
-                ->map(fn (self $activity) => $activity->toListArray())
-                ->values()
-                ->all();
+            return self::present(
+                self::with(['campaign', 'onlineUser'])->where('campaign_id', $campaignId),
+                $limit
+            );
         } catch (\Throwable $e) {
             Log::warning('CampaignActivity::listForCampaign failed', [
                 'campaign_id' => $campaignId,
@@ -172,6 +165,60 @@ class CampaignActivity extends Model
             ]);
             return [];
         }
+    }
+
+    private static function present($query, int $limit): array
+    {
+        $activities = $query
+            ->orderByDesc('id')
+            ->limit(max($limit * 5, $limit))
+            ->get();
+
+        $orderIds = $activities
+            ->where('type', self::TYPE_ORDER)
+            ->pluck('order_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $orders = $orderIds->isEmpty()
+            ? collect()
+            : Order::withoutGlobalScopes()->with(['orderItems.item'])->whereIn('id', $orderIds)->get()->keyBy('id');
+
+        $rule = app(\App\Services\CampaignItemRule::class);
+
+        return $activities
+            ->filter(function (self $activity) use ($orders, $rule) {
+                if ($activity->type !== self::TYPE_ORDER || !$activity->order_id) {
+                    return true;
+                }
+
+                $campaign = $activity->campaign;
+                if (!$campaign || (int) $campaign->type !== \App\Enums\CampaignType::ITEM) {
+                    return true;
+                }
+
+                $order = $orders->get($activity->order_id);
+                return $order ? $rule->orderQualifies($campaign, $order) : false;
+            })
+            ->take($limit)
+            ->map(function (self $activity) use ($orders, $rule) {
+                $row = $activity->toListArray();
+                if ($activity->type !== self::TYPE_ORDER || !$activity->campaign || !$orders->has($activity->order_id)) {
+                    return $row;
+                }
+
+                $order = $orders->get($activity->order_id);
+                $summary = $rule->qualifyingSummary($activity->campaign, $order);
+                if ($summary !== '') {
+                    $serial = $order->order_serial_no ?: $activity->order_id;
+                    $row['note'] = 'Paid order #' . $serial . ' counted ' . $summary;
+                }
+
+                return $row;
+            })
+            ->values()
+            ->all();
     }
 
     public function toListArray(): array

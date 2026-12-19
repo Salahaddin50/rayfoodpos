@@ -752,7 +752,9 @@
         "free_campaign_reward": "FREE - Campaign Reward",
         "campaign_progress": "Campaign Progress",
         "campaign_completed": "Campaign Completed",
-        "campaign_discount": "Campaign Discount"
+        "campaign_discount": "Campaign Discount",
+        "current_orders": "Current Orders",
+        "past_orders": "Past Orders"
     },
     "button": {
         "add": "Add",
