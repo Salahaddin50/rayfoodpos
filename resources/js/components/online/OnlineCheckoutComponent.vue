@@ -158,7 +158,7 @@
 
                 <div class="col-12 md:col-5">
                     <!-- Campaign Section - Above Cart Summary -->
-                    <div v-if="campaignStatus" class="mb-4 rounded-2xl shadow-xs bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200">
+                    <div v-if="campaignStatus && campaignStatus.campaign_id" class="mb-4 rounded-2xl shadow-xs bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200">
                         <div class="p-4">
                             <div class="flex items-center gap-2 mb-3">
                                 <span class="text-lg">🎁</span>
@@ -729,8 +729,9 @@ export default {
 
             axios.post('frontend/campaign/progress', { phone: phone, branch_id: branchId })
                 .then((res) => {
-                    if (res.data && res.data.status) {
-                        this.campaignStatus = res.data.data;
+                    const campaign = res.data && res.data.status ? res.data.data : null;
+                    if (campaign && campaign.campaign_id && (campaign.type === 'percentage' || campaign.type === 'item')) {
+                        this.campaignStatus = campaign;
                         this.campaignRedeem = false;
                     } else {
                         this.campaignStatus = null;
