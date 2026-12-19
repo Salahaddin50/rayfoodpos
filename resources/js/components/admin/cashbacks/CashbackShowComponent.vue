@@ -52,9 +52,15 @@
                 <h4 class="text-sm font-medium text-gray-900">
                     {{ $t('label.cashback_activities') || 'Cashback Activities' }}
                 </h4>
+                <input
+                    v-model="historySearch"
+                    type="search"
+                    :placeholder="$t('button.search')"
+                    class="db-field-control mt-2 w-full sm:w-64"
+                />
             </div>
             <div class="overflow-x-auto max-h-[420px]">
-                <table v-if="activities.length" class="w-full text-sm">
+                <table v-if="filteredActivities.length" class="w-full text-sm">
                     <thead class="bg-white sticky top-0">
                         <tr class="text-left text-gray-500 border-b">
                             <th class="px-4 py-2 font-medium">{{ $t('label.date') || 'Date' }}</th>
@@ -67,7 +73,7 @@
                     </thead>
                     <tbody>
                         <tr
-                            v-for="activity in activities"
+                            v-for="activity in filteredActivities"
                             :key="activity.id"
                             class="border-b border-gray-100 last:border-0"
                         >
@@ -92,7 +98,7 @@
                     </tbody>
                 </table>
                 <p v-else class="text-sm text-gray-500 text-center py-6 px-4">
-                    {{ $t('message.no_cashback_activities') || 'No cashback activities yet.' }}
+                    {{ activities.length ? $t('message.no_history_matches') : ($t('message.no_cashback_activities') || 'No cashback activities yet.') }}
                 </p>
             </div>
         </div>
@@ -115,6 +121,7 @@ export default {
                 isActive: false,
             },
             activities: [],
+            historySearch: '',
             enums: {
                 statusEnum: statusEnum,
                 statusEnumArray: {
@@ -130,6 +137,16 @@ export default {
     computed: {
         cashback: function () {
             return this.$store.getters["cashback/show"];
+        },
+        filteredActivities: function () {
+            const needle = String(this.historySearch || '').trim().toLowerCase();
+            if (!needle) return this.activities;
+            return this.activities.filter((activity) => {
+                return [activity.created_at, activity.whatsapp, activity.type, activity.amount, activity.balance_after, activity.note, activity.source]
+                    .map((value) => String(value ?? '').toLowerCase())
+                    .join(' ')
+                    .includes(needle);
+            });
         },
     },
     methods: {

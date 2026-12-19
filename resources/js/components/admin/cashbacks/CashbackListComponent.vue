@@ -116,9 +116,15 @@
         <div class="db-card mt-4">
             <div class="db-card-header border-none">
                 <h3 class="db-card-title">{{ $t('label.cashback_branch_history') }}</h3>
+                <input
+                    v-model="historySearch"
+                    type="search"
+                    :placeholder="$t('button.search')"
+                    class="db-field-control w-full sm:w-64"
+                />
             </div>
             <div class="overflow-x-auto max-h-[480px]">
-                <table v-if="branchActivities.length" class="w-full text-sm">
+                <table v-if="filteredBranchActivities.length" class="w-full text-sm">
                     <thead class="bg-white sticky top-0">
                         <tr class="text-left text-gray-500 border-b">
                             <th class="px-4 py-2 font-medium">{{ $t('label.date') }}</th>
@@ -131,7 +137,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="activity in branchActivities" :key="activity.id" class="border-b border-gray-100 last:border-0">
+                        <tr v-for="activity in filteredBranchActivities" :key="activity.id" class="border-b border-gray-100 last:border-0">
                             <td class="px-4 py-2 whitespace-nowrap text-gray-600">{{ activity.created_at }}</td>
                             <td class="px-4 py-2 whitespace-nowrap text-gray-700">{{ activity.whatsapp || '-' }}</td>
                             <td class="px-4 py-2 text-gray-700">{{ activity.cashback_name || '-' }}</td>
@@ -142,7 +148,7 @@
                         </tr>
                     </tbody>
                 </table>
-                <p v-else class="text-sm text-gray-500 px-4 py-6">{{ $t('message.no_cashback_activities') }}</p>
+                <p v-else class="text-sm text-gray-500 px-4 py-6">{{ branchActivities.length ? $t('message.no_history_matches') : $t('message.no_cashback_activities') }}</p>
             </div>
         </div>
     </div>
@@ -184,6 +190,7 @@ export default {
                 isActive: false,
             },
             branchActivities: [],
+            historySearch: '',
             enums: {
                 statusEnum: statusEnum,
                 statusEnumArray: {
@@ -229,6 +236,16 @@ export default {
         },
         direction: function () {
             return this.$store.getters['frontendLanguage/show'].display_mode === displayModeEnum.RTL ? 'rtl' : 'ltr';
+        },
+        filteredBranchActivities: function () {
+            const needle = String(this.historySearch || '').trim().toLowerCase();
+            if (!needle) return this.branchActivities;
+            return this.branchActivities.filter((activity) => {
+                return [activity.created_at, activity.whatsapp, activity.cashback_name, activity.type, activity.amount, activity.balance_after, activity.note, activity.source]
+                    .map((value) => String(value ?? '').toLowerCase())
+                    .join(' ')
+                    .includes(needle);
+            });
         },
     },
     methods: {

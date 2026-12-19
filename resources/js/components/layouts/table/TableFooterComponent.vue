@@ -399,10 +399,16 @@
                 <div v-if="hasSearchedCampaign" class="mt-5 border border-gray-200 rounded-lg overflow-hidden">
                     <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
                         <h5 class="text-xs font-semibold text-gray-800">{{ $t('label.campaign_branch_history') }}</h5>
+                        <input
+                            v-model="campaignHistorySearch"
+                            type="search"
+                            :placeholder="$t('button.search')"
+                            class="mt-2 w-full text-xs rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
+                        />
                     </div>
                     <div class="max-h-44 overflow-y-auto">
-                        <div v-if="campaignHistory.length" class="divide-y divide-gray-100">
-                            <div v-for="activity in campaignHistory" :key="'ch-' + activity.id" class="px-3 py-2">
+                        <div v-if="filteredCampaignHistory.length" class="divide-y divide-gray-100">
+                            <div v-for="activity in filteredCampaignHistory" :key="'ch-' + activity.id" class="px-3 py-2">
                                 <p class="text-xs font-medium text-gray-800 capitalize">{{ campaignActivityTypeLabel(activity.type) }}</p>
                                 <p class="text-[11px] text-gray-500 mt-0.5">
                                     {{ activity.created_at }}
@@ -411,7 +417,7 @@
                                 </p>
                             </div>
                         </div>
-                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">{{ $t('message.no_campaign_activities') }}</p>
+                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">{{ campaignHistory.length ? $t('message.no_history_matches') : $t('message.no_campaign_activities') }}</p>
                     </div>
                 </div>
             </div>
@@ -514,14 +520,20 @@
                     <h5 class="text-xs font-semibold text-gray-800">
                         {{ $t('label.campaign_activities') }}
                     </h5>
+                    <input
+                        v-model="campaignHistorySearch"
+                        type="search"
+                        :placeholder="$t('button.search')"
+                        class="mt-2 w-full text-xs rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
+                    />
                 </div>
                 <div class="max-h-40 overflow-y-auto">
                     <div
-                        v-if="(campaignProgress.activities || []).length"
+                        v-if="filteredCampaignProgressActivities.length"
                         class="divide-y divide-gray-100"
                     >
                         <div
-                            v-for="activity in campaignProgress.activities"
+                            v-for="activity in filteredCampaignProgressActivities"
                             :key="activity.id"
                             class="px-3 py-2"
                         >
@@ -535,7 +547,7 @@
                         </div>
                     </div>
                     <p v-else class="text-xs text-gray-500 text-center py-3 px-2">
-                        {{ $t('message.no_campaign_activities') }}
+                        {{ (campaignProgress.activities || []).length ? $t('message.no_history_matches') : $t('message.no_campaign_activities') }}
                     </p>
                 </div>
             </div>
@@ -678,10 +690,16 @@
                 <div v-if="hasSearchedCashback" class="mt-5 border border-gray-200 rounded-lg overflow-hidden">
                     <div class="px-3 py-2 bg-gray-50 border-b border-gray-200">
                         <h5 class="text-xs font-semibold text-gray-800">{{ $t('label.cashback_branch_history') }}</h5>
+                        <input
+                            v-model="cashbackHistorySearch"
+                            type="search"
+                            :placeholder="$t('button.search')"
+                            class="mt-2 w-full text-xs rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
+                        />
                     </div>
                     <div class="max-h-44 overflow-y-auto">
-                        <div v-if="cashbackHistory.length" class="divide-y divide-gray-100">
-                            <div v-for="activity in cashbackHistory" :key="'bh-' + activity.id" class="px-3 py-2 flex items-start justify-between gap-2">
+                        <div v-if="filteredCashbackHistory.length" class="divide-y divide-gray-100">
+                            <div v-for="activity in filteredCashbackHistory" :key="'bh-' + activity.id" class="px-3 py-2 flex items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <p class="text-xs font-medium text-gray-800 capitalize">{{ cashbackActivityTypeLabel(activity.type) }}</p>
                                     <p class="text-[11px] text-gray-500 mt-0.5">
@@ -695,7 +713,7 @@
                                 </p>
                             </div>
                         </div>
-                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">{{ $t('message.no_cashback_activities') }}</p>
+                        <p v-else class="text-xs text-gray-500 text-center py-3 px-2">{{ cashbackHistory.length ? $t('message.no_history_matches') : $t('message.no_cashback_activities') }}</p>
                     </div>
                 </div>
             </div>
@@ -742,14 +760,20 @@
                         <h5 class="text-xs font-semibold text-gray-800">
                             {{ $t('label.cashback_activities') }}
                         </h5>
+                        <input
+                            v-model="cashbackHistorySearch"
+                            type="search"
+                            :placeholder="$t('button.search')"
+                            class="mt-2 w-full text-xs rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
+                        />
                     </div>
                     <div class="max-h-44 overflow-y-auto">
                         <div
-                            v-if="(cashbackProgress.activities || []).length"
+                            v-if="filteredCashbackProgressActivities.length"
                             class="divide-y divide-gray-100"
                         >
                             <div
-                                v-for="activity in cashbackProgress.activities"
+                                v-for="activity in filteredCashbackProgressActivities"
                                 :key="activity.id"
                                 class="px-3 py-2 flex items-start justify-between gap-2"
                             >
@@ -776,7 +800,7 @@
                             </div>
                         </div>
                         <p v-else class="text-xs text-gray-500 text-center py-3 px-2">
-                            {{ $t('message.no_cashback_activities') }}
+                            {{ (cashbackProgress.activities || []).length ? $t('message.no_history_matches') : $t('message.no_cashback_activities') }}
                         </p>
                     </div>
                 </div>
@@ -851,6 +875,7 @@ export default {
             hasSearchedCampaign: false, // Whether user has clicked Search
             expandedCampaignId: null, // Campaign card info toggle
             campaignHistory: [],
+            campaignHistorySearch: '',
             // Cashback data
             cashbacks: [],
             cashbackForm: {
@@ -866,6 +891,7 @@ export default {
             hasSearchedCashback: false,
             expandedCashbackId: null,
             cashbackHistory: [],
+            cashbackHistorySearch: '',
         }
     },
     computed: {
@@ -883,6 +909,18 @@ export default {
         },
         hasSocialLinks: function () {
             return this.setting.site_facebook_link || this.setting.site_instagram_link || this.setting.site_tiktok_link;
+        },
+        filteredCampaignHistory: function () {
+            return this.filterHistory(this.campaignHistory, this.campaignHistorySearch);
+        },
+        filteredCashbackHistory: function () {
+            return this.filterHistory(this.cashbackHistory, this.cashbackHistorySearch);
+        },
+        filteredCampaignProgressActivities: function () {
+            return this.filterHistory(this.campaignProgress?.activities || [], this.campaignHistorySearch);
+        },
+        filteredCashbackProgressActivities: function () {
+            return this.filterHistory(this.cashbackProgress?.activities || [], this.cashbackHistorySearch);
         },
         isStandalone: function () {
             // Running inside the installed PWA window (any app display mode)?
@@ -1554,6 +1592,7 @@ export default {
             this.userCampaignId = null;
             this.hasSearchedCampaign = false;
             this.campaignHistory = [];
+            this.campaignHistorySearch = '';
             this.loadCampaigns();
             
             const modalTarget = this.$refs.campaignModal;
@@ -1828,6 +1867,7 @@ export default {
             this.hasSearchedCashback = false;
             this.expandedCashbackId = null;
             this.cashbackHistory = [];
+            this.cashbackHistorySearch = '';
             this.loadCashbacks();
 
             const modalTarget = this.$refs.cashbackModal;
@@ -1862,6 +1902,25 @@ export default {
             const key = `label.cashback_activity_${type}`;
             const translated = this.$t(key);
             return translated !== key ? translated : String(type || '').replace(/_/g, ' ');
+        },
+        filterHistory: function (items, query) {
+            const list = Array.isArray(items) ? items : [];
+            const needle = String(query || '').trim().toLowerCase();
+            if (!needle) return list;
+            return list.filter((activity) => {
+                const haystack = [
+                    activity.type,
+                    activity.note,
+                    activity.created_at,
+                    activity.whatsapp,
+                    activity.campaign_name,
+                    activity.cashback_name,
+                    activity.amount,
+                    activity.balance_after,
+                    activity.source,
+                ].map((value) => String(value ?? '').toLowerCase()).join(' ');
+                return haystack.includes(needle);
+            });
         },
         campaignActivityTypeLabel: function (type) {
             const key = `label.campaign_activity_${type}`;
