@@ -310,7 +310,7 @@
                         <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
                         <div class="flex gap-2">
                             <input v-model="campaignForm.pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
-                                class="flex-1 text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary" />
+                                class="redeem-pin-input flex-1" />
                             <button type="button" @click="setPromoPin('campaign')" :disabled="campaignLoading.isActive"
                                 class="px-3 py-2 rounded-full bg-primary text-white text-xs font-medium disabled:opacity-50">
                                 {{ $t('button.set_pin') }}
@@ -660,7 +660,7 @@
                         <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
                         <div class="flex gap-2">
                             <input v-model="cashbackForm.pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
-                                class="flex-1 text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary" />
+                                class="redeem-pin-input flex-1" />
                             <button type="button" @click="setPromoPin('cashback')" :disabled="cashbackLoading.isActive"
                                 class="px-3 py-2 rounded-full bg-primary text-white text-xs font-medium disabled:opacity-50">
                                 {{ $t('button.set_pin') }}

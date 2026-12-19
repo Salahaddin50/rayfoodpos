@@ -356,6 +356,7 @@
     .db-field-title { @apply uppercase text-xs font-medium font-public block mb-2 text-[#566a7f] }
     .db-field-title.required { @apply after:content-['*'] ltr:after:ml-1 rtl:after:mr-1 after:text-red-500 }
     .db-field-control { @apply block w-full h-10 px-3 pb-[2px] font-public rounded-md border transition bg-white border-gray-200 focus-within:border-primary/20 }
+    .redeem-pin-input { @apply h-11 px-3 rounded-lg bg-white text-base tracking-[0.35em] text-heading border-2 border-gray-700 shadow-sm focus:border-primary focus:ring-2 focus:ring-primary/30 }
     .db-multiple-field { @apply flex items-center w-full h-10 rounded-md border transition bg-white border-gray-200 focus-within:border-primary/20 }
     .db-multiple-field input { @apply w-1/2 h-full px-3 pb-[2px] ltr:border-l rtl:border-r first:border-none border-gray-200 transition }
     .db-multiple-field button { @apply rounded-md h-8 ltr:mr-[3px] rtl:ml-[3px] px-4 text-base transition bg-primary/10 text-primary hover:bg-primary hover:text-white }

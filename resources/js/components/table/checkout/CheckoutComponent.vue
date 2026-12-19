@@ -196,7 +196,7 @@
                     <div v-if="redeemNeedsPin" class="rounded-2xl shadow-xs bg-white p-4">
                         <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
                         <input v-model="redeemPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
-                            class="w-full text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary" />
+                            class="redeem-pin-input w-full" />
                         <p v-if="redeemPinNotSet" class="text-xs text-amber-700 mt-2">{{ $t('message.set_redeem_pin_first') }}</p>
                         <p v-else class="text-xs text-gray-500 mt-2">{{ $t('message.enter_redeem_pin') }}</p>
                     </div>
