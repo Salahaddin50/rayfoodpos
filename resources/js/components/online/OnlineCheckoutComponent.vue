@@ -158,7 +158,7 @@
 
                 <div class="col-12 md:col-5">
                     <!-- Campaign Section - Above Cart Summary -->
-                    <div v-if="campaignStatus && campaignStatus.campaign_id" class="mb-4 rounded-2xl shadow-xs bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200">
+                    <div v-if="showCampaignCard" class="mb-4 rounded-2xl shadow-xs bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200">
                         <div class="p-4">
                             <div class="flex items-center gap-2 mb-3">
                                 <span class="text-lg">🎁</span>
@@ -192,6 +192,8 @@
 
                             <!-- Item Campaign (Buy X Get 1 Free) - Active -->
                             <div v-else-if="campaignStatus.type === 'item' && !campaignStatus.is_completed">
+                                <!-- Gift progress appears only when the cart already has the campaign product -->
+                                <div v-if="cartHasCampaignItem">
                                 <!-- Zero Progress - Encouraging Message -->
                                 <div v-if="campaignStatus.current_progress === 0" class="text-center py-3">
                                     <div class="bg-blue-50 rounded-lg p-4 border border-blue-200">
@@ -237,6 +239,7 @@
                                                 : $t('message.order_x_more_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name }) }}
                                         </p>
                                     </div>
+                                </div>
                                 </div>
 
                                 <!-- Entitled! Can Redeem -->
@@ -555,6 +558,26 @@ export default {
             // How many more orders to reach next reward (including this order)
             const remaining = required - (current % required);
             return remaining === required ? 0 : remaining;
+        },
+        cartHasCampaignItem: function () {
+            const freeItem = this.campaignStatus && this.campaignStatus.free_item;
+            if (!freeItem || !freeItem.id) return false;
+            const itemId = Number(freeItem.id);
+            const variationId = freeItem.variation_id ? Number(freeItem.variation_id) : null;
+            return (this.carts || []).some((cart) => {
+                if (Number(cart.item_id) !== itemId) return false;
+                if (!variationId) return true;
+                const variations = cart.item_variations && cart.item_variations.variations
+                    ? Object.values(cart.item_variations.variations)
+                    : [];
+                return variations.some((id) => Number(id) === variationId);
+            });
+        },
+        showCampaignCard: function () {
+            if (!this.campaignStatus || !this.campaignStatus.campaign_id) return false;
+            if (this.campaignStatus.type === 'percentage' || this.campaignStatus.is_completed) return true;
+            if (this.campaignStatus.type !== 'item') return true;
+            return this.cartHasCampaignItem || Number(this.campaignStatus.rewards_available || 0) > 0;
         },
         totalAfterCampaign: function () {
             const t = parseFloat(this.total) - parseFloat(this.campaignDiscountPreview || 0);

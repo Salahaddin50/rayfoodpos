@@ -1,7 +1,7 @@
 <template>
     <LoadingComponent :props="loading" />
 
-    <header class="shadow-xs bg-white ff-header" ref="ffHeader">
+    <header class="shadow-xs bg-white ff-header" :class="{ 'checkout-header': isCheckout }" ref="ffHeader">
         <div class="container flex flex-col lg:flex-row lg:flex-wrap items-center justify-between">
             <div class="w-full flex flex-col items-start gap-0 lg:w-fit">
                 <!-- Logo + actions share one row so buttons center on the logo only -->
@@ -58,7 +58,7 @@
 
             <!-- Promo banners: cashback + campaigns, horizontally scrollable.
                  Fixed height 56px: icon + 2 text lines with a small gap above/below. -->
-            <div class="promo-banner-scroll w-full flex flex-nowrap gap-3 mt-3 lg:order-last lg:mt-2 overflow-x-auto pb-1 snap-x">
+            <div v-if="!isCheckout" class="promo-banner-scroll w-full flex flex-nowrap gap-3 mt-3 lg:order-last lg:mt-2 overflow-x-auto pb-1 snap-x">
                 <button
                     type="button"
                     @click.prevent="openCashbackBanner"
@@ -115,8 +115,9 @@
                 </button>
             </div>
 
-            <div class="flex flex-col items-center justify-end gap-3 w-full mt-2 lg:flex-row lg:w-fit lg:mt-0 lg:ml-auto">
-                <form @submit.prevent="search"
+            <div class="flex flex-col items-center justify-end gap-3 w-full mt-2 lg:flex-row lg:w-fit lg:mt-0 lg:ml-auto"
+                :class="{ 'hidden lg:flex': isCheckout }">
+                <form v-if="!isCheckout" @submit.prevent="search"
                     class="header-search-group group flex items-center justify-center border border-solid gap-2 px-2 w-full lg:w-52 h-8 rounded-3xl transition border-[#EFF0F6] bg-[#EFF0F6] focus-within:bg-white focus-within:border-primary relative z-10">
                     <button type="submit" class="header-search-submit">
                         <i class="lab lab-search-normal"></i>
@@ -290,6 +291,9 @@ export default {
         },
         isOnlineOrder: function () {
             return this.$route.name && this.$route.name.startsWith('online.');
+        },
+        isCheckout: function () {
+            return this.$route.name === 'online.checkout' || this.$route.name === 'table.checkout';
         },
         homeRoute: function () {
             if (this.isOnlineOrder) {
