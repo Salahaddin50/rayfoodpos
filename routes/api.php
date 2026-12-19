@@ -386,6 +386,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::get('/', [CampaignController::class, 'index']);
         Route::get('/activities', [CampaignController::class, 'branchActivities']);
         Route::get('/show/{campaign}', [CampaignController::class, 'show']);
+        Route::get('/{campaign}/registrations', [CampaignController::class, 'registrations']);
         Route::post('/', [CampaignController::class, 'store']);
         Route::match(['post', 'put', 'patch'], '/{campaign}', [CampaignController::class, 'update']);
         Route::delete('/{campaign}', [CampaignController::class, 'destroy']);

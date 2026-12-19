@@ -158,28 +158,57 @@
                 </form>
 
                 <!-- Orders List -->
-                <div v-if="trackOrders.length > 0" class="mt-6 space-y-3">
-                    <h4 class="text-sm font-medium text-gray-700 mb-3">{{ $t('label.orders') }}</h4>
-                    <div class="space-y-2 max-h-[300px] overflow-y-auto">
-                        <a 
-                            v-for="order in trackOrders" 
-                            :key="order.id"
-                            :href="getOrderUrl(order)"
-                            @click="closeTrackModal"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="block p-3 rounded-lg border border-gray-200 hover:border-primary hover:bg-primary/5 transition-colors"
-                        >
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <p class="text-sm font-medium text-gray-900">{{ $t('label.order') }} #{{ order.order_serial_no }}</p>
-                                    <p class="text-xs text-gray-500 mt-1">{{ order.order_datetime }}</p>
+                <div v-if="trackOrders.length > 0" class="mt-6 space-y-4 max-h-[360px] overflow-y-auto">
+                    <div v-if="activeTrackOrders.length > 0">
+                        <h4 class="text-sm font-medium text-gray-700 mb-3">{{ $t('label.current_orders') }}</h4>
+                        <div class="space-y-2">
+                            <a 
+                                v-for="order in activeTrackOrders" 
+                                :key="'active-' + order.id"
+                                :href="getOrderUrl(order)"
+                                @click="closeTrackModal"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="block p-3 rounded-lg border border-gray-200 hover:border-primary hover:bg-primary/5 transition-colors"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-900">{{ $t('label.order') }} #{{ order.order_serial_no }}</p>
+                                        <p class="text-xs text-gray-500 mt-1">{{ order.order_datetime }}</p>
+                                        <p class="text-xs text-primary mt-1">{{ trackStatusLabel(order.status) }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm font-semibold text-primary">{{ order.total_currency_price }}</p>
+                                    </div>
                                 </div>
-                                <div class="text-right">
-                                    <p class="text-sm font-semibold text-primary">{{ order.total_currency_price }}</p>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div v-if="pastTrackOrders.length > 0">
+                        <h4 class="text-sm font-medium text-gray-700 mb-3">{{ $t('label.past_orders') }}</h4>
+                        <div class="space-y-2">
+                            <a 
+                                v-for="order in pastTrackOrders" 
+                                :key="'past-' + order.id"
+                                :href="getOrderUrl(order)"
+                                @click="closeTrackModal"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="block p-3 rounded-lg border border-gray-200 hover:border-primary hover:bg-primary/5 transition-colors"
+                            >
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-900">{{ $t('label.order') }} #{{ order.order_serial_no }}</p>
+                                        <p class="text-xs text-gray-500 mt-1">{{ order.order_datetime }}</p>
+                                        <p class="text-xs text-gray-500 mt-1">{{ trackStatusLabel(order.status) }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm font-semibold text-primary">{{ order.total_currency_price }}</p>
+                                    </div>
                                 </div>
-                            </div>
-                        </a>
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -723,7 +752,7 @@
     <!-- Cashback Status Modal -->
     <div v-if="showCashbackProgressModal && cashbackProgress" class="fixed inset-0 z-[9999] flex items-center justify-center">
         <div class="absolute inset-0 bg-black/50" @click="closeCashbackProgressModal"></div>
-        <div class="relative bg-white rounded-lg shadow-xl max-w-[350px] w-full mx-4 p-6">
+        <div class="relative bg-white rounded-lg shadow-xl max-w-[380px] w-full mx-4 p-6">
             <button
                 type="button"
                 @click="closeCashbackProgressModal"
@@ -749,6 +778,12 @@
                     </p>
                     <p class="text-xs text-emerald-700 mt-2">
                         {{ $t('message.cashback_philosophy') }}
+                    </p>
+                    <p class="text-xs text-emerald-800 mt-2">
+                        {{ $t('message.cashback_min_redeem_status', { amount: formatCashbackBalance(cashbackProgress.min_redeem_amount) }) }}
+                    </p>
+                    <p class="text-xs text-emerald-800 mt-1">
+                        {{ $t('message.cashback_claim_any_branch') }}
                     </p>
                 </div>
                 <p v-if="cashbackProgress.cashback_joined_at" class="text-xs text-gray-500 text-center">
@@ -823,6 +858,7 @@ import axios from "axios";
 import { initializeApp, getApps } from "firebase/app";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import statusEnum from "../../../enums/modules/statusEnum";
+import orderStatusEnum from "../../../enums/modules/orderStatusEnum";
 import menuSectionEnum from "../../../enums/modules/menuSectionEnum";
 import LoadingComponent from "../../frontend/components/LoadingComponent";
 
@@ -906,6 +942,24 @@ export default {
         },
         isOnlineOrder: function () {
             return this.$route.name && this.$route.name.startsWith('online.');
+        },
+        activeTrackOrders: function () {
+            const finished = [
+                orderStatusEnum.DELIVERED,
+                orderStatusEnum.CANCELED,
+                orderStatusEnum.REJECTED,
+                orderStatusEnum.RETURNED,
+            ];
+            return this.trackOrders.filter((order) => !finished.includes(Number(order.status)));
+        },
+        pastTrackOrders: function () {
+            const finished = [
+                orderStatusEnum.DELIVERED,
+                orderStatusEnum.CANCELED,
+                orderStatusEnum.REJECTED,
+                orderStatusEnum.RETURNED,
+            ];
+            return this.trackOrders.filter((order) => finished.includes(Number(order.status)));
         },
         hasSocialLinks: function () {
             return this.setting.site_facebook_link || this.setting.site_instagram_link || this.setting.site_tiktok_link;
@@ -1532,6 +1586,20 @@ export default {
                 this.trackSearched = true;
                 this.trackLoading.isActive = false;
             });
+        },
+        trackStatusLabel: function (status) {
+            const labels = {
+                [orderStatusEnum.PENDING]: this.$t('label.pending'),
+                [orderStatusEnum.ACCEPT]: this.$t('label.accept'),
+                [orderStatusEnum.PREPARING]: this.$t('label.preparing'),
+                [orderStatusEnum.PREPARED]: this.$t('label.prepared'),
+                [orderStatusEnum.OUT_FOR_DELIVERY]: this.$t('label.out_for_delivery'),
+                [orderStatusEnum.DELIVERED]: this.$t('label.delivered'),
+                [orderStatusEnum.CANCELED]: this.$t('label.canceled'),
+                [orderStatusEnum.REJECTED]: this.$t('label.rejected'),
+                [orderStatusEnum.RETURNED]: this.$t('label.returned'),
+            };
+            return labels[Number(status)] || '';
         },
         getOrderUrl: function (order) {
             if (order.is_table_order && order.dining_table_slug) {

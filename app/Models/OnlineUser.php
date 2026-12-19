@@ -195,6 +195,7 @@ class OnlineUser extends Model
             'type' => 'cashback',
             'cashback_percent' => (float) $cashback->cashback_percent,
             'balance' => (float) ($this->cashback_balance ?? 0),
+            'min_redeem_amount' => (float) ($cashback->min_redeem_amount ?? 0),
             'status' => $this->cashback_status,
             'cashback_joined_at' => $this->cashback_joined_at?->format('Y-m-d H:i:s'),
         ];

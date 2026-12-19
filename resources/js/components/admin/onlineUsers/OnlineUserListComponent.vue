@@ -337,6 +337,12 @@
                         <p class="text-sm text-blue-700 mt-1">
                             {{ $t("label.cashback_balance") || "Balance" }}: {{ formatBalance(selectedCashbackUser.cashback_progress.balance) }}
                         </p>
+                        <p class="text-sm text-blue-700 mt-1">
+                            {{ $t("message.cashback_min_redeem_status", { amount: formatBalance(selectedCashbackUser.cashback_progress.min_redeem_amount) }) }}
+                        </p>
+                        <p class="text-sm text-blue-700 mt-1">
+                            {{ $t("message.cashback_claim_any_branch") }}
+                        </p>
                         <p class="text-sm mt-1"
                             :class="selectedCashbackUser.cashback_progress.status === statusEnum.ACTIVE ? 'text-green-700' : 'text-gray-600'">
                             {{ $t("label.status") }}:
