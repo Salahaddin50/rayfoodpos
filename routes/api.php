@@ -402,6 +402,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::get('/activities', [CashbackController::class, 'branchActivities']);
         Route::get('/show/{cashback}', [CashbackController::class, 'show']);
         Route::get('/{cashback}/activities', [CashbackController::class, 'activities']);
+        Route::get('/{cashback}/registrations', [CashbackController::class, 'registrations']);
         Route::post('/', [CashbackController::class, 'store']);
         Route::match(['post', 'put', 'patch'], '/{cashback}', [CashbackController::class, 'update']);
         Route::delete('/{cashback}', [CashbackController::class, 'destroy']);

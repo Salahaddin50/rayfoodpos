@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use Exception;
+use App\Enums\Status;
+use App\Libraries\AppLibrary;
 use App\Models\Cashback;
 use App\Models\CashbackActivity;
+use App\Models\OnlineUser;
 use App\Services\CashbackService;
 use App\Http\Requests\CashbackRequest;
 use App\Http\Requests\PaginateRequest;
@@ -28,7 +31,7 @@ class CashbackController extends AdminController
             new Middleware('permission:cashbacks_create', only: ['store']),
             new Middleware('permission:cashbacks_edit', only: ['update']),
             new Middleware('permission:cashbacks_delete', only: ['destroy']),
-            new Middleware('permission:cashbacks_show', only: ['show', 'activities']),
+            new Middleware('permission:cashbacks_show', only: ['show', 'activities', 'registrations']),
         ];
     }
 
@@ -97,6 +100,35 @@ class CashbackController extends AdminController
             return response([
                 'status' => true,
                 'data'   => CashbackActivity::listForCashback((int) $cashback->id, 100),
+            ]);
+        } catch (Exception $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function registrations(Cashback $cashback)
+    {
+        try {
+            $users = OnlineUser::query()
+                ->where('cashback_id', $cashback->id)
+                ->orderByDesc('cashback_joined_at')
+                ->orderByDesc('id')
+                ->get();
+
+            return response([
+                'status' => true,
+                'data'   => $users->map(function (OnlineUser $user) {
+                    $status = (int) ($user->cashback_status ?? 0);
+                    return [
+                        'id'                    => $user->id,
+                        'whatsapp'              => $user->whatsapp,
+                        'cashback_balance'      => (float) ($user->cashback_balance ?? 0),
+                        'flat_cashback_balance' => AppLibrary::flatAmountFormat($user->cashback_balance ?? 0),
+                        'cashback_status'       => $status ?: null,
+                        'cashback_status_name'  => $status === Status::ACTIVE ? 'active' : ($status === Status::INACTIVE ? 'inactive' : null),
+                        'cashback_joined_at'    => $user->cashback_joined_at ? AppLibrary::datetime($user->cashback_joined_at) : null,
+                    ];
+                })->values(),
             ]);
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
