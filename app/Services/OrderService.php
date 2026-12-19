@@ -695,13 +695,12 @@ class OrderService
                                 $completedCount = $itemRule->countPurchases($ordersQuery, $campaign);
                                 $earnedRewards = (int) floor($completedCount / $requiredPurchases);
 
-                                // Already redeemed rewards (stored on orders)
-                                $redeemedCount = (int) Order::withoutGlobalScopes([\App\Models\Scopes\BranchScope::class])
-                                    ->where('branch_id', $request->branch_id)
-                                    ->where('campaign_id', $campaign->id)
-                                    ->where('whatsapp_number', $normalizedWhatsApp)
-                                    ->whereNotNull('campaign_redeem_free_item_id')
-                                    ->count();
+                                // Claimed rewards stay used until that redeem order is canceled.
+                                $redeemedCount = app(OnlineUserService::class)->countActiveCampaignRedeems(
+                                    (int) $request->branch_id,
+                                    $normalizedWhatsApp,
+                                    (int) $campaign->id
+                                );
 
                                 $available = max(0, $earnedRewards - $redeemedCount);
 
@@ -910,6 +909,8 @@ class OrderService
             // progress are applied only when payment_status is paid.
             app(OnlineUserService::class)->upsertFromOrder($this->order);
             app(OnlineUserService::class)->applyPaidOrderRewards($this->order);
+            // Claiming the free item finishes the campaign immediately, even while unpaid.
+            app(OnlineUserService::class)->completeCampaignFromRedeemOrder($this->order);
             
             // Dispatch notifications after transaction commits to prevent checkout failure when notification services fail.
             // IMPORTANT: Some providers (e.g., Twilio) can throw TypeError (which is not an Exception), so we catch Throwable.
@@ -1022,6 +1023,7 @@ class OrderService
 
             if (in_array((int) $order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::RETURNED], true)) {
                 app(OnlineUserService::class)->refundCashbackForOrder($order);
+                app(OnlineUserService::class)->reverseCampaignRedeem($order);
             }
 
             return $order;

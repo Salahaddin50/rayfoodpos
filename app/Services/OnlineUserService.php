@@ -239,50 +239,320 @@ class OnlineUserService
                 );
             }
 
-            if (!$order->campaign_redeem_free_item_id) {
-                return;
-            }
-
-            $alreadyCompleted = \App\Models\CampaignCompletion::where('campaign_id', $order->campaign_id)
-                ->where('branch_id', $order->branch_id)
-                ->where('whatsapp', $whatsapp)
-                ->exists();
-
-            if (!$alreadyCompleted) {
-                \App\Models\CampaignCompletion::create([
-                    'campaign_id'    => $order->campaign_id,
-                    'branch_id'      => $order->branch_id,
-                    'whatsapp'       => $whatsapp,
-                    'completed_at'   => now(),
-                    'final_order_id' => $orderId,
-                ]);
-            }
-
-            $alreadyCompleteLogged = CampaignActivity::tableReady()
-                && CampaignActivity::where('order_id', $orderId)
-                    ->where('type', CampaignActivity::TYPE_COMPLETE)
-                    ->exists();
-
-            if (!$alreadyCompleteLogged && (int) $onlineUser->campaign_id === (int) $order->campaign_id) {
-                CampaignActivity::log(
-                    $onlineUser,
-                    CampaignActivity::TYPE_COMPLETE,
-                    CampaignActivity::SOURCE_SYSTEM,
-                    'Completed via free item redeem on paid order #' . ($order->order_serial_no ?? $orderId),
-                    (int) $order->campaign_id,
-                    $orderId
-                );
-
-                $onlineUser->update([
-                    'campaign_id'        => null,
-                    'campaign_joined_at' => null,
-                ]);
-            }
+            // Free-item claims finish the campaign even if payment is still pending.
+            $this->completeCampaignFromRedeemOrder($order);
         } catch (\Throwable $e) {
             Log::warning('OnlineUser applyCampaignFromPaidOrder failed: ' . $e->getMessage(), [
                 'order_id' => $order->id ?? null,
             ]);
         }
+    }
+
+    /**
+     * Finish a buy-X-get-1 campaign as soon as the free item is claimed.
+     * Table/online orders stay unpaid until staff marks them paid, so waiting
+     * for payment left the next checkout saying the customer could earn another free item.
+     */
+    public function completeCampaignFromRedeemOrder(FrontendOrder|Order $order): void
+    {
+        try {
+            if (!$order->campaign_redeem_free_item_id || !$order->campaign_id) {
+                return;
+            }
+
+            $status = (int) ($order->status ?? 0);
+            if (in_array($status, $this->canceledOrderStatuses(), true)) {
+                return;
+            }
+
+            $whatsapp = WhatsAppNormalizer::normalize($order->whatsapp_number ?? null);
+            if ($whatsapp === '') {
+                return;
+            }
+
+            $onlineUser = OnlineUser::withoutGlobalScopes()
+                ->where('branch_id', $order->branch_id)
+                ->where('whatsapp', $whatsapp)
+                ->first();
+
+            if (!$onlineUser) {
+                return;
+            }
+
+            $this->markCampaignCompleted(
+                $onlineUser,
+                (int) $order->campaign_id,
+                (int) $order->id,
+                'Completed via free item redeem on order #' . ($order->order_serial_no ?? $order->id)
+            );
+        } catch (\Throwable $e) {
+            Log::warning('OnlineUser completeCampaignFromRedeemOrder failed: ' . $e->getMessage(), [
+                'order_id' => $order->id ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * If this customer already claimed the free item, persist completion and close enrollment.
+     * Used by progress so already-claimed unpaid orders stop looking earnable.
+     */
+    public function syncClaimedCampaignCompletion(int $branchId, string $whatsapp, ?int $campaignId = null): ?\App\Models\CampaignCompletion
+    {
+        $whatsapp = WhatsAppNormalizer::normalize($whatsapp);
+        if ($whatsapp === '' || $branchId <= 0) {
+            return null;
+        }
+
+        try {
+            $completionQuery = \App\Models\CampaignCompletion::withoutGlobalScopes()
+                ->where('branch_id', $branchId)
+                ->where('whatsapp', $whatsapp);
+            if ($campaignId) {
+                $completionQuery->where('campaign_id', $campaignId);
+            }
+            $completion = $completionQuery->latest('completed_at')->first();
+            if ($completion) {
+                $this->clearEnrollmentIfMatching($branchId, $whatsapp, (int) $completion->campaign_id);
+                return $completion;
+            }
+
+            $redeemOrder = $this->activeRedeemOrdersQuery($branchId, $whatsapp, $campaignId)
+                ->latest('id')
+                ->first();
+            if (!$redeemOrder) {
+                return null;
+            }
+
+            $onlineUser = OnlineUser::withoutGlobalScopes()
+                ->where('branch_id', $branchId)
+                ->where('whatsapp', $whatsapp)
+                ->first();
+            if (!$onlineUser) {
+                return null;
+            }
+
+            $this->markCampaignCompleted(
+                $onlineUser,
+                (int) $redeemOrder->campaign_id,
+                (int) $redeemOrder->id,
+                'Completed via free item redeem on order #' . ($redeemOrder->order_serial_no ?? $redeemOrder->id)
+            );
+
+            return \App\Models\CampaignCompletion::withoutGlobalScopes()
+                ->where('branch_id', $branchId)
+                ->where('whatsapp', $whatsapp)
+                ->where('campaign_id', $redeemOrder->campaign_id)
+                ->latest('id')
+                ->first();
+        } catch (\Throwable $e) {
+            Log::warning('OnlineUser syncClaimedCampaignCompletion failed: ' . $e->getMessage(), [
+                'branch_id' => $branchId,
+                'whatsapp' => $whatsapp,
+            ]);
+            return null;
+        }
+    }
+
+    /**
+     * Restore the campaign reward if the free-item order is canceled, rejected, or returned.
+     */
+    public function reverseCampaignRedeem(Order $order): void
+    {
+        try {
+            if (!$order->campaign_redeem_free_item_id || !$order->campaign_id) {
+                return;
+            }
+
+            $whatsapp = WhatsAppNormalizer::normalize($order->whatsapp_number ?? null);
+            if ($whatsapp === '') {
+                return;
+            }
+
+            DB::transaction(function () use ($order, $whatsapp) {
+                $completion = \App\Models\CampaignCompletion::withoutGlobalScopes()
+                    ->where('campaign_id', $order->campaign_id)
+                    ->where('branch_id', $order->branch_id)
+                    ->where('whatsapp', $whatsapp)
+                    ->where('final_order_id', $order->id)
+                    ->first();
+
+                if ($completion) {
+                    $completion->delete();
+                }
+
+                $stillClaimed = $this->activeRedeemOrdersQuery((int) $order->branch_id, $whatsapp, (int) $order->campaign_id)
+                    ->where('id', '!=', $order->id)
+                    ->exists();
+                if ($stillClaimed) {
+                    return;
+                }
+
+                $onlineUser = OnlineUser::withoutGlobalScopes()
+                    ->where('branch_id', $order->branch_id)
+                    ->where('whatsapp', $whatsapp)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$onlineUser) {
+                    return;
+                }
+
+                if ($onlineUser->campaign_id && (int) $onlineUser->campaign_id !== (int) $order->campaign_id) {
+                    return;
+                }
+
+                $joinedAt = $onlineUser->campaign_joined_at;
+                if (!$joinedAt && CampaignActivity::tableReady()) {
+                    $join = CampaignActivity::where('online_user_id', $onlineUser->id)
+                        ->where('campaign_id', $order->campaign_id)
+                        ->where('type', CampaignActivity::TYPE_JOIN)
+                        ->latest('id')
+                        ->first();
+                    $joinedAt = $join?->created_at;
+                }
+
+                $onlineUser->update([
+                    'campaign_id'        => $order->campaign_id,
+                    'campaign_joined_at' => $joinedAt ?: ($order->order_datetime ?: now()),
+                ]);
+
+                $alreadyLogged = CampaignActivity::tableReady()
+                    && CampaignActivity::where('order_id', $order->id)
+                        ->where('type', CampaignActivity::TYPE_RESET)
+                        ->where('note', 'like', 'Restored campaign after canceled free item%')
+                        ->exists();
+
+                if (!$alreadyLogged) {
+                    CampaignActivity::log(
+                        $onlineUser->fresh(),
+                        CampaignActivity::TYPE_RESET,
+                        CampaignActivity::SOURCE_SYSTEM,
+                        'Restored campaign after canceled free item on order #' . ($order->order_serial_no ?? $order->id),
+                        (int) $order->campaign_id,
+                        (int) $order->id
+                    );
+                }
+            });
+        } catch (\Throwable $e) {
+            Log::warning('OnlineUser reverseCampaignRedeem failed: ' . $e->getMessage(), [
+                'order_id' => $order->id ?? null,
+            ]);
+        }
+    }
+
+    public function countActiveCampaignRedeems(int $branchId, string $whatsapp, int $campaignId): int
+    {
+        try {
+            return (int) $this->activeRedeemOrdersQuery($branchId, $whatsapp, $campaignId)->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    public function claimedCampaignIds(int $branchId, string $whatsapp): array
+    {
+        $ids = [];
+        try {
+            $ids = \App\Models\CampaignCompletion::withoutGlobalScopes()
+                ->where('branch_id', $branchId)
+                ->where('whatsapp', $whatsapp)
+                ->pluck('campaign_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        } catch (\Throwable $e) {
+            $ids = [];
+        }
+
+        try {
+            $redeemIds = $this->activeRedeemOrdersQuery($branchId, $whatsapp)
+                ->pluck('campaign_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $ids = array_values(array_unique(array_merge($ids, $redeemIds)));
+        } catch (\Throwable $e) {
+            // Keep completion ids if redeem lookup fails.
+        }
+
+        return $ids;
+    }
+
+    private function markCampaignCompleted(OnlineUser $onlineUser, int $campaignId, int $orderId, string $note): void
+    {
+        $alreadyCompleted = \App\Models\CampaignCompletion::withoutGlobalScopes()
+            ->where('campaign_id', $campaignId)
+            ->where('branch_id', $onlineUser->branch_id)
+            ->where('whatsapp', $onlineUser->whatsapp)
+            ->exists();
+
+        if (!$alreadyCompleted) {
+            \App\Models\CampaignCompletion::create([
+                'campaign_id'    => $campaignId,
+                'branch_id'      => $onlineUser->branch_id,
+                'whatsapp'       => $onlineUser->whatsapp,
+                'completed_at'   => now(),
+                'final_order_id' => $orderId,
+            ]);
+        }
+
+        $alreadyCompleteLogged = CampaignActivity::tableReady()
+            && CampaignActivity::where('order_id', $orderId)
+                ->where('type', CampaignActivity::TYPE_COMPLETE)
+                ->exists();
+
+        if (!$alreadyCompleteLogged) {
+            CampaignActivity::log(
+                $onlineUser,
+                CampaignActivity::TYPE_COMPLETE,
+                CampaignActivity::SOURCE_SYSTEM,
+                $note,
+                $campaignId,
+                $orderId
+            );
+        }
+
+        if ((int) $onlineUser->campaign_id === $campaignId) {
+            // Keep campaign_joined_at so a canceled free-item order can restore the same progress window.
+            $onlineUser->update([
+                'campaign_id' => null,
+            ]);
+        }
+    }
+
+    private function clearEnrollmentIfMatching(int $branchId, string $whatsapp, int $campaignId): void
+    {
+        $onlineUser = OnlineUser::withoutGlobalScopes()
+            ->where('branch_id', $branchId)
+            ->where('whatsapp', $whatsapp)
+            ->first();
+
+        if ($onlineUser && (int) $onlineUser->campaign_id === $campaignId) {
+            $onlineUser->update([
+                'campaign_id' => null,
+            ]);
+        }
+    }
+
+    private function activeRedeemOrdersQuery(int $branchId, string $whatsapp, ?int $campaignId = null)
+    {
+        $query = Order::withoutGlobalScopes()
+            ->where('branch_id', $branchId)
+            ->whereNotNull('campaign_redeem_free_item_id')
+            ->whereNotNull('campaign_id')
+            ->whereNotIn('status', $this->canceledOrderStatuses())
+            ->where(function ($phoneQuery) use ($whatsapp) {
+                $phoneQuery->where('whatsapp_number', 'LIKE', '%' . substr($whatsapp, -9))
+                    ->orWhere('whatsapp_number', $whatsapp);
+            });
+
+        if ($campaignId) {
+            $query->where('campaign_id', $campaignId);
+        }
+
+        return $query;
+    }
+
+    private function canceledOrderStatuses(): array
+    {
+        return [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::RETURNED];
     }
 
     public function hasRedeemPin(?OnlineUser $onlineUser): bool

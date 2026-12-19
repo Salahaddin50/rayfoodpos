@@ -559,7 +559,7 @@
                         <i class="lab lab-info-circle"></i>
                         {{ $t('message.only_category_orders_count', { category: campaignProgress.free_item_category_name }) }}
                     </p>
-                    <p v-if="campaignProgress.is_complete" class="text-center text-sm text-green-600 font-medium mt-2">
+                    <p v-if="campaignProgress.is_complete && campaignProgress.rewards_available > 0" class="text-center text-sm text-green-600 font-medium mt-2">
                         🎉 {{ $t('message.campaign_reward_ready') }}
                     </p>
                     <p v-if="campaignProgress.rewards_available > 0" class="text-center text-sm text-green-600 mt-1">

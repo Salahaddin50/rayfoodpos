@@ -128,35 +128,23 @@ class OnlineUser extends Model
             : $calculatedOrderCount;
         $requiredPurchases = $campaign->required_purchases ?? 8;
 
-        // Count redeemed rewards
-        $redeemedCount = \App\Models\Order::withoutGlobalScopes()
-            ->where('branch_id', $this->branch_id)
-            ->where('campaign_id', $campaign->id)
-            ->whereNotNull('campaign_redeem_free_item_id')
-            ->where(function ($query) {
-                $query->where('whatsapp_number', 'LIKE', '%' . substr($this->whatsapp, -9))
-                    ->orWhere('whatsapp_number', $this->whatsapp);
-            })
-            ->count();
+        // Count claimed rewards that were not canceled.
+        $redeemedCount = app(\App\Services\OnlineUserService::class)
+            ->countActiveCampaignRedeems((int) $this->branch_id, (string) $this->whatsapp, (int) $campaign->id);
 
         $earnedRewards = (int) floor($orderCount / $requiredPurchases);
         $rewardsAvailable = max(0, $earnedRewards - $redeemedCount);
 
-        // Check if completed
+        // Completed only after the free item is claimed or staff marks it complete.
         $isCompleted = false;
         try {
             $isCompleted = \App\Models\CampaignCompletion::withoutGlobalScopes()
                 ->where('campaign_id', $campaign->id)
                 ->where('branch_id', $this->branch_id)
                 ->where('whatsapp', $this->whatsapp)
-                ->exists();
+                ->exists() || $redeemedCount > 0;
         } catch (\Exception $e) {
-            // Table might not exist
-        }
-
-        // Auto-mark as completed if progress reaches required purchases
-        if (!$isCompleted && $orderCount >= $requiredPurchases && $orderCount > 0) {
-            $isCompleted = true;
+            $isCompleted = $redeemedCount > 0;
         }
 
         return [

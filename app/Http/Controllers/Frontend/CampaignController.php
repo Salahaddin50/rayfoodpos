@@ -26,20 +26,17 @@ class CampaignController extends Controller
             $branchId = $request->input('branch_id');
             $phone = $request->input('phone');
             
-            // Get completed campaign IDs for this user (if phone provided)
+            // Hide campaigns this customer already finished or already claimed.
             $completedCampaignIds = [];
             if ($phone && $branchId) {
                 try {
                     $whatsapp = WhatsAppNormalizer::normalize($phone);
                     if ($whatsapp) {
-                        $completedCampaignIds = \App\Models\CampaignCompletion::where('branch_id', $branchId)
-                            ->where('whatsapp', $whatsapp)
-                            ->pluck('campaign_id')
-                            ->toArray();
+                        $completedCampaignIds = app(\App\Services\OnlineUserService::class)
+                            ->claimedCampaignIds((int) $branchId, $whatsapp);
                     }
                 } catch (\Exception $e) {
-                    // Table might not exist yet - ignore
-                    \Log::warning('campaign_completions table not found in index', [
+                    \Log::warning('campaign completion lookup failed in index', [
                         'error' => $e->getMessage(),
                     ]);
                 }
@@ -185,10 +182,9 @@ class CampaignController extends Controller
             // Check if user already completed this campaign
             // Gracefully handle if campaign_completions table doesn't exist yet
             try {
-                $alreadyCompleted = \App\Models\CampaignCompletion::where('campaign_id', $campaign->id)
-                    ->where('branch_id', $request->branch_id)
-                    ->where('whatsapp', $whatsapp)
-                    ->exists();
+                $claimedIds = app(\App\Services\OnlineUserService::class)
+                    ->claimedCampaignIds((int) $request->branch_id, $whatsapp);
+                $alreadyCompleted = in_array((int) $campaign->id, $claimedIds, true);
 
                 if ($alreadyCompleted) {
                     return response()->json([
@@ -197,8 +193,7 @@ class CampaignController extends Controller
                     ], 422);
                 }
             } catch (\Exception $e) {
-                // Table doesn't exist yet - log and continue
-                \Log::warning('campaign_completions table not found, skipping completion check in join', [
+                \Log::warning('campaign completion check failed in join', [
                     'error' => $e->getMessage(),
                 ]);
             }
@@ -350,26 +345,32 @@ class CampaignController extends Controller
                     
                     // If found registration, sync to online_users for consistency
                     if ($campaignRegistration && $campaignRegistration->campaign) {
-                        $onlineUser = OnlineUser::withoutGlobalScopes()
-                            ->where('branch_id', $request->branch_id)
-                            ->where('whatsapp', $whatsapp)
-                            ->first();
-                        
-                        if ($onlineUser) {
-                            $onlineUser->update([
-                                'campaign_id' => $campaignRegistration->campaign_id,
-                                'campaign_joined_at' => $campaignRegistration->created_at ?? now(),
-                            ]);
-                            $onlineUser->load('campaign');
-                        } else {
-                            // Create online_user from registration
-                            $onlineUser = OnlineUser::create([
-                                'branch_id' => $request->branch_id,
-                                'whatsapp' => $whatsapp,
-                                'campaign_id' => $campaignRegistration->campaign_id,
-                                'campaign_joined_at' => $campaignRegistration->created_at ?? now(),
-                            ]);
-                            $onlineUser->load('campaign');
+                        $claimedIds = app(\App\Services\OnlineUserService::class)
+                            ->claimedCampaignIds((int) $request->branch_id, $whatsapp);
+                        $alreadyClaimed = in_array((int) $campaignRegistration->campaign_id, $claimedIds, true);
+
+                        if (!$alreadyClaimed) {
+                            $onlineUser = OnlineUser::withoutGlobalScopes()
+                                ->where('branch_id', $request->branch_id)
+                                ->where('whatsapp', $whatsapp)
+                                ->first();
+                            
+                            if ($onlineUser) {
+                                $onlineUser->update([
+                                    'campaign_id' => $campaignRegistration->campaign_id,
+                                    'campaign_joined_at' => $campaignRegistration->created_at ?? now(),
+                                ]);
+                                $onlineUser->load('campaign');
+                            } else {
+                                // Create online_user from registration
+                                $onlineUser = OnlineUser::create([
+                                    'branch_id' => $request->branch_id,
+                                    'whatsapp' => $whatsapp,
+                                    'campaign_id' => $campaignRegistration->campaign_id,
+                                    'campaign_joined_at' => $campaignRegistration->created_at ?? now(),
+                                ]);
+                                $onlineUser->load('campaign');
+                            }
                         }
                     }
                 } catch (\Exception $e) {
@@ -387,8 +388,22 @@ class CampaignController extends Controller
                 'from_registration' => $campaignRegistration ? true : false,
             ]);
 
+            // A claimed free item finishes the campaign even if the redeem order is still unpaid.
+            $claimedCompletion = app(\App\Services\OnlineUserService::class)->syncClaimedCampaignCompletion(
+                (int) $request->branch_id,
+                $whatsapp,
+                $onlineUser?->campaign_id ? (int) $onlineUser->campaign_id : null
+            );
+            if ($claimedCompletion) {
+                $onlineUser = OnlineUser::withoutGlobalScopes()
+                    ->where('branch_id', $request->branch_id)
+                    ->where('whatsapp', $whatsapp)
+                    ->with('campaign')
+                    ->first();
+            }
+
             // If user has an active campaign, show progress for that campaign
-            if ($onlineUser && $onlineUser->campaign) {
+            if ($onlineUser && $onlineUser->campaign && !$claimedCompletion) {
                 \Log::info('User has active campaign - showing progress', [
                     'campaign_id' => $onlineUser->campaign_id,
                     'campaign_name' => $onlineUser->campaign->name,
@@ -588,16 +603,9 @@ class CampaignController extends Controller
                 })->toArray(),
             ]);
 
-            // Rewards already redeemed (stored on orders)
-            $redeemedCount = Order::withoutGlobalScopes()
-                ->where('branch_id', $request->branch_id)
-                ->where('campaign_id', $campaign->id)
-                ->whereNotNull('campaign_redeem_free_item_id')
-                ->where(function ($query) use ($whatsapp) {
-                    $query->where('whatsapp_number', 'LIKE', '%' . substr($whatsapp, -9))
-                        ->orWhere('whatsapp_number', $whatsapp);
-                })
-                ->count();
+            // Claimed rewards stay counted until the redeem order is canceled.
+            $redeemedCount = app(\App\Services\OnlineUserService::class)
+                ->countActiveCampaignRedeems((int) $request->branch_id, $whatsapp, (int) $campaign->id);
 
             $earnedRewards = (int) floor($orderCount / $requiredPurchases);
             $rewardsAvailable = max(0, $earnedRewards - $redeemedCount);
@@ -628,7 +636,7 @@ class CampaignController extends Controller
                     'redeemed_count'     => $redeemedCount,
                     'counts_exact_item'  => $itemRule->usesExactItem($campaign),
                     'free_item'          => $itemRule->freeItemPayload($campaign),
-                    'is_complete'        => $progressForRewards >= $requiredPurchases,
+                    'is_complete'        => $rewardsAvailable > 0 && $progressForRewards >= $requiredPurchases,
                     'is_completed'       => $isCompleted, // Check completion record
                     'activities'         => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
                 ],

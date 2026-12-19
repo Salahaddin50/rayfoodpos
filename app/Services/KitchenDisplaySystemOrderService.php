@@ -84,6 +84,11 @@ class KitchenDisplaySystemOrderService
         try {
             $order->status = $request->status;
             $order->save();
+
+            if (in_array((int) $order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::RETURNED], true)) {
+                app(\App\Services\OnlineUserService::class)->refundCashbackForOrder($order);
+                app(\App\Services\OnlineUserService::class)->reverseCampaignRedeem($order);
+            }
         } catch (Exception $exception) {
             Log::info($exception->getMessage());
             throw new Exception(QueryExceptionLibrary::message($exception), 422);

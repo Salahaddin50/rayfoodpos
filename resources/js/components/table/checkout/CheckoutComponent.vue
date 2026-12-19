@@ -152,7 +152,7 @@
                                     </p>
 
                                     <!-- Not Yet Entitled -->
-                                    <div v-if="campaignStatus.rewards_available === 0 && campaignStatus.free_item" class="text-center">
+                                    <div v-if="campaignStatus.rewards_available === 0 && campaignStatus.free_item && ordersNeededForReward > 0" class="text-center">
                                         <p class="text-sm text-gray-700">
                                             {{ campaignStatus.counts_exact_item
                                                 ? $t('message.buy_x_more_item_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name })
