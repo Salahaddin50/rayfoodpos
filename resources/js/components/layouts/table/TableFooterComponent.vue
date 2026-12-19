@@ -296,11 +296,28 @@
                                 />
                             </div>
                         </div>
-                        <button type="submit" :disabled="campaignLoading.isActive" 
+                        <button type="submit" :disabled="campaignLoading.isActive"
                             class="w-full rounded-3xl text-center font-medium leading-6 py-3 bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                             {{ campaignLoading.isActive ? $t('button.loading') : $t('button.check') }}
                         </button>
                     </form>
+                </div>
+
+                <!-- Redeem PIN (protects spending credits) -->
+                <div v-if="hasSearchedCampaign" class="mb-6 p-3 rounded-lg border border-amber-200 bg-amber-50">
+                    <p v-if="campaignPinSet" class="text-xs font-medium text-amber-900">🔒 {{ $t('message.redeem_pin_protected') }}</p>
+                    <template v-else>
+                        <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
+                        <div class="flex gap-2">
+                            <input v-model="campaignForm.pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
+                                class="flex-1 text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary" />
+                            <button type="button" @click="setPromoPin('campaign')" :disabled="campaignLoading.isActive"
+                                class="px-3 py-2 rounded-full bg-primary text-white text-xs font-medium disabled:opacity-50">
+                                {{ $t('button.set_pin') }}
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-2">{{ $t('message.redeem_pin_hint') }}</p>
+                    </template>
                 </div>
 
                 <!-- Campaigns List -->
@@ -588,9 +605,12 @@
                 </div>
             </div>
 
-            <button 
-                type="button" 
-                @click="closeProgressModal" 
+            <p v-if="campaignProgress.has_redeem_pin" class="text-center text-xs font-medium text-amber-700 mt-4">🔒 {{ $t('message.redeem_pin_protected') }}</p>
+            <p v-else class="text-center text-xs text-amber-700 mt-4">{{ $t('message.set_redeem_pin_first') }}</p>
+
+            <button
+                type="button"
+                @click="closeProgressModal"
                 class="w-full mt-6 rounded-3xl text-center font-medium leading-6 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
             >
                 {{ $t('button.close') }}
@@ -631,6 +651,23 @@
                             {{ cashbackLoading.isActive ? $t('button.loading') : $t('button.check') }}
                         </button>
                     </form>
+                </div>
+
+                <!-- Redeem PIN (protects spending credits) -->
+                <div v-if="hasSearchedCashback" class="mb-6 p-3 rounded-lg border border-amber-200 bg-amber-50">
+                    <p v-if="cashbackPinSet" class="text-xs font-medium text-amber-900">🔒 {{ $t('message.redeem_pin_protected') }}</p>
+                    <template v-else>
+                        <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
+                        <div class="flex gap-2">
+                            <input v-model="cashbackForm.pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
+                                class="flex-1 text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary" />
+                            <button type="button" @click="setPromoPin('cashback')" :disabled="cashbackLoading.isActive"
+                                class="px-3 py-2 rounded-full bg-primary text-white text-xs font-medium disabled:opacity-50">
+                                {{ $t('button.set_pin') }}
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-2">{{ $t('message.redeem_pin_hint') }}</p>
+                    </template>
                 </div>
 
                 <div>
@@ -848,6 +885,9 @@
                 </div>
             </div>
 
+            <p v-if="cashbackProgress.has_redeem_pin" class="text-center text-xs font-medium text-amber-700 mt-4">🔒 {{ $t('message.redeem_pin_protected') }}</p>
+            <p v-else class="text-center text-xs text-amber-700 mt-4">{{ $t('message.set_redeem_pin_first') }}</p>
+
             <button
                 type="button"
                 @click="closeCashbackProgressModal"
@@ -907,8 +947,10 @@ export default {
             campaigns: [],
             campaignForm: {
                 prefix: '+994',
-                number: ''
+                number: '',
+                pin: ''
             },
+            campaignPinSet: false,
             campaignLoading: {
                 isActive: false,
             },
@@ -923,8 +965,10 @@ export default {
             cashbacks: [],
             cashbackForm: {
                 prefix: '+994',
-                number: ''
+                number: '',
+                pin: ''
             },
+            cashbackPinSet: false,
             cashbackLoading: {
                 isActive: false,
             },
@@ -1672,6 +1716,8 @@ export default {
         openCampaignModal: function () {
             this.campaignForm.prefix = '+994';
             this.campaignForm.number = '';
+            this.campaignForm.pin = '';
+            this.campaignPinSet = false;
             this.campaignProgress = null;
             this.showProgressModal = false;
             this.userCampaignId = null;
@@ -1813,6 +1859,7 @@ export default {
                     console.log('No campaign found for this user');
                 }
                 this.campaignHistory = (response.data.data && response.data.data.activities) ? response.data.data.activities : [];
+                this.campaignPinSet = !!(response.data.data && response.data.data.has_redeem_pin);
                 this.hasSearchedCampaign = true;
                 this.campaignLoading.isActive = false;
                 
@@ -1911,7 +1958,8 @@ export default {
             axios.post('frontend/campaign/join', {
                 campaign_id: Number(campaign.id),
                 phone: normalizedNumber,
-                branch_id: branchId
+                branch_id: branchId,
+                redeem_pin: this.campaignForm.pin || undefined
             }).then((response) => {
                 if (response.data.status) {
                     // Set joined campaign ID immediately
@@ -1942,10 +1990,62 @@ export default {
                 this.campaignLoading.isActive = false;
             });
         },
+        promoBranchId: function () {
+            return Number(
+                this.onlineBranchId
+                || this.$route.params.branchId
+                || (this.branches && this.branches.length > 0 ? this.branches[0].id : null)
+            );
+        },
+        setPromoPin: function (kind) {
+            const isCampaign = kind === 'campaign';
+            const form = isCampaign ? this.campaignForm : this.cashbackForm;
+            const pin = String(form.pin || '').replace(/\D/g, '');
+            if (!/^[0-9]{4}$/.test(pin)) {
+                alert(this.$t('message.enter_redeem_pin'));
+                return;
+            }
+            let phoneNumber = form.prefix + form.number;
+            if (phoneNumber.startsWith('+9940')) {
+                phoneNumber = '+994' + phoneNumber.substring(5);
+            }
+            if (!phoneNumber || phoneNumber.length < 10) {
+                alert(this.$t('message.enter_phone_first'));
+                return;
+            }
+            const branchId = this.promoBranchId();
+            if (!branchId || isNaN(branchId)) {
+                alert(this.$t('message.branch_required') || 'Please select a branch first.');
+                return;
+            }
+            const loading = isCampaign ? this.campaignLoading : this.cashbackLoading;
+            loading.isActive = true;
+            axios.post('frontend/redeem-pin/set', {
+                phone: phoneNumber,
+                branch_id: branchId,
+                pin: pin
+            }).then((response) => {
+                loading.isActive = false;
+                if (response.data.status) {
+                    if (isCampaign) this.campaignPinSet = true; else this.cashbackPinSet = true;
+                    form.pin = '';
+                    alert(this.$t('message.redeem_pin_set'));
+                } else {
+                    alert(response.data.message || 'Failed to set PIN');
+                }
+            }).catch((error) => {
+                loading.isActive = false;
+                const data = error.response?.data;
+                const msg = data?.errors ? Object.values(data.errors).flat().join('\n') : (data?.message || 'Failed to set PIN');
+                alert(msg);
+            });
+        },
         // Cashback methods
         openCashbackModal: function () {
             this.cashbackForm.prefix = '+994';
             this.cashbackForm.number = '';
+            this.cashbackForm.pin = '';
+            this.cashbackPinSet = false;
             this.cashbackProgress = null;
             this.showCashbackProgressModal = false;
             this.userCashbackId = null;
@@ -2066,6 +2166,7 @@ export default {
                     this.userCashbackId = null;
                 }
                 this.cashbackHistory = (response.data.data && response.data.data.activities) ? response.data.data.activities : [];
+                this.cashbackPinSet = !!(response.data.data && response.data.data.has_redeem_pin);
                 this.hasSearchedCashback = true;
                 this.cashbackLoading.isActive = false;
             }).catch((error) => {
@@ -2146,7 +2247,8 @@ export default {
             axios.post('frontend/cashback/join', {
                 cashback_id: Number(cashback.id),
                 phone: normalizedNumber,
-                branch_id: branchId
+                branch_id: branchId,
+                redeem_pin: this.cashbackForm.pin || undefined
             }).then((response) => {
                 if (response.data.status) {
                     this.userCashbackId = Number(cashback.id);

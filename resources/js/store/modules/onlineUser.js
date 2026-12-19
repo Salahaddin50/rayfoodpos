@@ -108,6 +108,14 @@ export const onlineUser = {
                     .catch((err) => reject(err));
             });
         },
+        resetRedeemPin: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios
+                    .post(`admin/online-users/${payload.id}/reset-redeem-pin`)
+                    .then((res) => resolve(res))
+                    .catch((err) => reject(err));
+            });
+        },
         cashbackActivities: function (context, payload) {
             return new Promise((resolve, reject) => {
                 axios

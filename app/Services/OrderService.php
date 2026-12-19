@@ -719,6 +719,12 @@ class OrderService
                                 ]);
 
                                 if ($available > 0 && $itemRule->canRedeem($campaign)) {
+                                    // Spending a reward requires the owner's redeem PIN.
+                                    app(OnlineUserService::class)->assertRedeemPin(
+                                        $normalizedWhatsApp,
+                                        (int) $request->branch_id,
+                                        $request->input('redeem_pin') ? (string) $request->input('redeem_pin') : null
+                                    );
                                     $orderData['campaign_redeem_free_item_id'] = (int) $campaign->free_item_id;
                                 }
                             }
@@ -726,7 +732,16 @@ class OrderService
                     }
                 }
                 
-                unset($orderData['campaign_redeem'], $orderData['cashback_redeem']);
+                unset($orderData['campaign_redeem'], $orderData['cashback_redeem'], $orderData['redeem_pin']);
+
+                // Spending cashback requires the owner's redeem PIN.
+                if ($request->boolean('cashback_redeem')) {
+                    app(OnlineUserService::class)->assertRedeemPin(
+                        $normalizedWhatsApp,
+                        (int) $request->branch_id,
+                        $request->input('redeem_pin') ? (string) $request->input('redeem_pin') : null
+                    );
+                }
 
                 $payableBeforeCashback = (float) ($orderData['total'] ?? $request->total ?? 0);
                 $cashbackQuote = app(OnlineUserService::class)->quoteCashbackRedeem(

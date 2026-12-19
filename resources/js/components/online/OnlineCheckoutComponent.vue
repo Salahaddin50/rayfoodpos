@@ -273,6 +273,14 @@
                         </button>
                     </div>
 
+                    <div v-if="redeemNeedsPin" class="rounded-2xl shadow-xs bg-white p-4">
+                        <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
+                        <input v-model="redeemPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
+                            class="w-full text-sm rounded-lg border-gray-300 focus:border-primary focus:ring-primary" />
+                        <p v-if="redeemPinNotSet" class="text-xs text-amber-700 mt-2">{{ $t('message.set_redeem_pin_first') }}</p>
+                        <p v-else class="text-xs text-gray-500 mt-2">{{ $t('message.enter_redeem_pin') }}</p>
+                    </div>
+
                     <div class="rounded-2xl shadow-xs bg-white">
                         <div class="p-4 border-b">
                             <h3 class="capitalize font-medium mb-3 text-center">
@@ -479,6 +487,7 @@ export default {
             campaignFetchTimer: null,
             cashbackStatus: null,
             cashbackUse: false,
+            redeemPin: '',
             checkoutProps: {
                 form: {
                     dining_table_id: null,
@@ -498,6 +507,7 @@ export default {
                     pickup_option: null, // Initialize pickup_option in form
                     campaign_redeem: false,
                     cashback_redeem: false,
+                    redeem_pin: '',
                     items: []
                 }
             },
@@ -595,6 +605,15 @@ export default {
                 ? this.totalAfterCampaign
                 : this.total;
             return Math.min(parseFloat(this.cashbackStatus.balance || 0), Math.max(0, parseFloat(base) || 0));
+        },
+        redeemNeedsPin: function () {
+            return (this.cashbackUse && this.cashbackApplied > 0)
+                || !!(this.campaignRedeem && this.campaignStatus && Number(this.campaignStatus.rewards_available || 0) > 0);
+        },
+        redeemPinNotSet: function () {
+            if (this.cashbackUse && this.cashbackApplied > 0 && this.cashbackStatus && this.cashbackStatus.has_redeem_pin === false) return true;
+            if (this.campaignRedeem && this.campaignStatus && this.campaignStatus.has_redeem_pin === false) return true;
+            return false;
         },
         branches: function () {
             return this.$store.getters["frontendBranch/lists"];
@@ -923,6 +942,15 @@ export default {
                 return alertService.error(this.$t('message.location_required'));
             }
 
+            if (this.redeemNeedsPin) {
+                if (this.redeemPinNotSet) {
+                    return alertService.error(this.$t('message.set_redeem_pin_first'));
+                }
+                if (!/^[0-9]{4}$/.test(String(this.redeemPin || ''))) {
+                    return alertService.error(this.$t('message.enter_redeem_pin'));
+                }
+            }
+
             // Security: Validate delivery radius if branch has max_delivery_radius set
             const branch = this.branches.find(b => b.id === parseInt(this.$route.params.branchId));
             if (branch && branch.max_delivery_radius && this.distanceFromBranch) {
@@ -955,6 +983,7 @@ export default {
             // Only allow redemption if campaign is active and not completed
             this.checkoutProps.form.campaign_redeem = !!(this.campaignRedeem && this.campaignStatus && !this.campaignStatus.is_completed);
             this.checkoutProps.form.cashback_redeem = !!(this.cashbackUse && this.cashbackApplied > 0);
+            this.checkoutProps.form.redeem_pin = this.redeemNeedsPin ? String(this.redeemPin || '') : '';
             this.checkoutProps.form.items = [];
             
             // Set location URL (now mandatory)

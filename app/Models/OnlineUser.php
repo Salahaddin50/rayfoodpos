@@ -21,8 +21,13 @@ class OnlineUser extends Model
         'cashback_balance',
         'cashback_joined_at',
         'cashback_status',
+        'redeem_pin_hash',
         'last_order_id',
         'last_order_at',
+    ];
+
+    protected $hidden = [
+        'redeem_pin_hash',
     ];
 
     protected $casts = [

@@ -47,6 +47,7 @@ class TableOrderRequest extends FormRequest
             'pickup_option'    => ['nullable', 'string', 'in:pickup_myself,pay_to_driver,pay_for_pickup_cost_now,free_delivery'],
             'campaign_redeem'  => ['nullable', 'boolean'],
             'cashback_redeem'  => ['nullable', 'boolean'],
+            'redeem_pin'       => ['nullable', 'string', 'max:4'],
             'items'            => ['required', 'json', new ValidJsonOrder]
         ];
     }

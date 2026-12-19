@@ -15,7 +15,9 @@ use App\Models\Order;
 use App\Support\WhatsAppNormalizer;
 use App\Traits\DefaultAccessModelTrait;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 class OnlineUserService
@@ -281,6 +283,69 @@ class OnlineUserService
                 'order_id' => $order->id ?? null,
             ]);
         }
+    }
+
+    public function hasRedeemPin(?OnlineUser $onlineUser): bool
+    {
+        return $onlineUser && !empty($onlineUser->redeem_pin_hash);
+    }
+
+    /** Store a new redeem PIN (hashed). Only call when no PIN exists or staff cleared it. */
+    public function setRedeemPin(OnlineUser $onlineUser, string $pin): void
+    {
+        $onlineUser->update(['redeem_pin_hash' => Hash::make($pin)]);
+        $this->clearRedeemPinLock($onlineUser->whatsapp, (int) $onlineUser->branch_id);
+    }
+
+    public function clearRedeemPinLock(?string $whatsapp, int $branchId): void
+    {
+        $whatsapp = WhatsAppNormalizer::normalize($whatsapp);
+        if ($whatsapp === '' || $branchId <= 0) {
+            return;
+        }
+        $suffix = $branchId . ':' . md5($whatsapp);
+        Cache::forget('redeem_pin_attempts:' . $suffix);
+        Cache::forget('redeem_pin_lock:' . $suffix);
+    }
+
+    /**
+     * Prove the person spending credits owns the WhatsApp number.
+     * Throws 422 when no PIN is set, the PIN is wrong, or redeeming is locked
+     * for 30 minutes after 5 wrong attempts.
+     *
+     * @throws Exception
+     */
+    public function assertRedeemPin(?string $whatsapp, int $branchId, ?string $pin): void
+    {
+        $whatsapp = WhatsAppNormalizer::normalize($whatsapp);
+        $onlineUser = $whatsapp === '' ? null : OnlineUser::withoutGlobalScopes()
+            ->where('branch_id', $branchId)
+            ->where('whatsapp', $whatsapp)
+            ->first();
+
+        if (!$this->hasRedeemPin($onlineUser)) {
+            throw new Exception('Please set your redeem PIN first from the Cashback or Campaign section, then try again.', 422);
+        }
+
+        $suffix = $branchId . ':' . md5($whatsapp);
+        $lockKey = 'redeem_pin_lock:' . $suffix;
+        if (Cache::has($lockKey)) {
+            throw new Exception('Too many incorrect PIN attempts. Please try again in 30 minutes or ask branch staff to reset your PIN.', 422);
+        }
+
+        if ($pin === null || $pin === '' || !Hash::check((string) $pin, $onlineUser->redeem_pin_hash)) {
+            $attemptsKey = 'redeem_pin_attempts:' . $suffix;
+            $attempts = (int) Cache::get($attemptsKey, 0) + 1;
+            if ($attempts >= 5) {
+                Cache::put($lockKey, 1, now()->addMinutes(30));
+                Cache::forget($attemptsKey);
+                throw new Exception('Too many incorrect PIN attempts. Please try again in 30 minutes or ask branch staff to reset your PIN.', 422);
+            }
+            Cache::put($attemptsKey, $attempts, now()->addMinutes(30));
+            throw new Exception('Incorrect redeem PIN.', 422);
+        }
+
+        $this->clearRedeemPinLock($whatsapp, $branchId);
     }
 
     /**

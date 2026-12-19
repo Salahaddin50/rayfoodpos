@@ -24,6 +24,7 @@ class OnlineUserResource extends JsonResource
             'cashback_status' => $this->cashback_status,
             'cashback_joined_at' => $this->cashback_joined_at?->format('Y-m-d H:i:s'),
             'cashback_progress' => $this->cashback_progress,
+            'has_redeem_pin' => !empty($this->redeem_pin_hash),
             'last_order_id' => $this->last_order_id,
             'last_order_at' => $this->last_order_at,
         ];

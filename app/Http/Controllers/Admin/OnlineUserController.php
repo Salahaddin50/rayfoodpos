@@ -35,7 +35,7 @@ class OnlineUserController extends Controller implements HasMiddleware
             // Only admins can access this section (per requirement).
             new Middleware('permission:online_users', only: ['index', 'export', 'downloadSample', 'import', 'cashbackActivities', 'campaignActivities']),
             new Middleware('permission:online_users_create', only: ['store']),
-            new Middleware('permission:online_users_edit', only: ['update']),
+            new Middleware('permission:online_users_edit', only: ['update', 'resetRedeemPin']),
             new Middleware('permission:online_users_delete', only: ['destroy', 'destroyBulk']),
         ];
     }
@@ -679,6 +679,26 @@ class OnlineUserController extends Controller implements HasMiddleware
                 default:
                     return response(['status' => false, 'message' => 'Invalid action'], 422);
             }
+        } catch (\Throwable $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Clear a customer's redeem PIN so they can set a new one in the app.
+     * Staff should confirm the customer shows the WhatsApp number on their
+     * own phone before resetting.
+     */
+    public function resetRedeemPin(OnlineUser $onlineUser)
+    {
+        try {
+            $onlineUser->update(['redeem_pin_hash' => null]);
+            $this->onlineUserService->clearRedeemPinLock($onlineUser->whatsapp, (int) $onlineUser->branch_id);
+
+            return response([
+                'status'  => true,
+                'message' => 'Redeem PIN cleared. The customer can now set a new PIN in Cashback or Campaigns.',
+            ]);
         } catch (\Throwable $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

@@ -555,6 +555,7 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::get('/{onlineUser}/campaign-activities', [OnlineUserController::class, 'campaignActivities']);
         Route::post('/{onlineUser}/cashback-status', [OnlineUserController::class, 'updateCashbackStatus']);
         Route::get('/{onlineUser}/cashback-activities', [OnlineUserController::class, 'cashbackActivities']);
+        Route::post('/{onlineUser}/reset-redeem-pin', [OnlineUserController::class, 'resetRedeemPin']);
     });
 
     Route::prefix('drivers')->name('drivers.')->group(function () {
@@ -702,6 +703,10 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
         Route::post('/progress', [\App\Http\Controllers\Frontend\CashbackController::class, 'progress'])
             ->middleware('throttle:30,1');
     });
+
+    // Redeem PIN: protects spending cashback / campaign rewards by phone number.
+    Route::post('/redeem-pin/set', [\App\Http\Controllers\Frontend\RedeemPinController::class, 'set'])
+        ->middleware('throttle:10,1');
 });
 
 Route::prefix('table')->name('table.')->middleware(['installed', 'apiKey', 'localization'])->group(function () {

@@ -66,6 +66,7 @@ class CashbackController extends Controller
                 'cashback_id' => 'required|integer|exists:cashbacks,id',
                 'phone'       => 'required|string|max:32',
                 'branch_id'   => 'required|integer|exists:branches,id',
+                'redeem_pin'  => 'nullable|string|regex:/^[0-9]{4}$/',
             ]);
 
             $whatsapp = WhatsAppNormalizer::normalize($request->phone);
@@ -113,6 +114,7 @@ class CashbackController extends Controller
                             'cashback_name'    => $cashback->name,
                             'cashback_percent' => (float) $cashback->cashback_percent,
                             'balance'          => (float) ($onlineUser->cashback_balance ?? 0),
+                            'has_redeem_pin'   => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
                         ],
                     ]);
                 }
@@ -138,6 +140,12 @@ class CashbackController extends Controller
                 'cashback_status'    => Status::ACTIVE,
             ]);
 
+            // First PIN set at join time (ignored once a PIN exists).
+            $pinService = app(\App\Services\OnlineUserService::class);
+            if ($request->redeem_pin && !$pinService->hasRedeemPin($onlineUser->fresh())) {
+                $pinService->setRedeemPin($onlineUser->fresh(), (string) $request->redeem_pin);
+            }
+
             $onlineUser = $onlineUser->fresh();
             CashbackActivity::log(
                 $onlineUser,
@@ -156,6 +164,7 @@ class CashbackController extends Controller
                     'cashback_name'    => $cashback->name,
                     'cashback_percent' => (float) $cashback->cashback_percent,
                     'balance'          => (float) ($onlineUser->cashback_balance ?? 0),
+                    'has_redeem_pin'   => $pinService->hasRedeemPin($onlineUser->fresh()),
                 ],
             ]);
         } catch (ValidationException $exception) {
@@ -202,8 +211,9 @@ class CashbackController extends Controller
                     'status'  => true,
                     'message' => 'No cashback enrollment found',
                     'data'    => [
-                        'cashback_id' => null,
-                        'activities'  => $onlineUser
+                        'cashback_id'    => null,
+                        'has_redeem_pin' => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
+                        'activities'     => $onlineUser
                             ? CashbackActivity::listForOnlineUser((int) $onlineUser->id, 200)
                             : [],
                     ],
@@ -219,6 +229,7 @@ class CashbackController extends Controller
                     'cashback_id'        => $cashback->id,
                     'cashback_name'      => $cashback->name,
                     'cashback_percent'   => (float) $cashback->cashback_percent,
+                    'has_redeem_pin'     => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
                     'balance'            => (float) ($onlineUser->cashback_balance ?? 0),
                     'min_redeem_amount'  => (float) ($cashback->min_redeem_amount ?? 0),
                     'can_redeem'         => (float) ($onlineUser->cashback_balance ?? 0) > 0

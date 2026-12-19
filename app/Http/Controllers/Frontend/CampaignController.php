@@ -116,6 +116,7 @@ class CampaignController extends Controller
                 'campaign_id' => 'required|integer|exists:campaigns,id',
                 'phone'       => 'required|string|max:32',
                 'branch_id'   => 'required|integer|exists:branches,id',
+                'redeem_pin'  => 'nullable|string|regex:/^[0-9]{4}$/',
             ], [
                 'campaign_id.required' => 'Campaign ID is required.',
                 'campaign_id.integer'   => 'Campaign ID must be a number.',
@@ -219,6 +220,7 @@ class CampaignController extends Controller
                         'data'    => [
                             'campaign_name'      => $campaign->name,
                             'required_purchases' => $campaign->required_purchases,
+                            'has_redeem_pin'     => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
                         ],
                     ]);
                 }
@@ -247,6 +249,12 @@ class CampaignController extends Controller
                 'campaign_joined_at' => now(), // Always use current time, even if campaign started earlier
             ]);
 
+            // First PIN set at join time (ignored once a PIN exists).
+            $pinService = app(\App\Services\OnlineUserService::class);
+            if ($request->redeem_pin && !$pinService->hasRedeemPin($onlineUser->fresh())) {
+                $pinService->setRedeemPin($onlineUser->fresh(), (string) $request->redeem_pin);
+            }
+
             CampaignActivity::log(
                 $onlineUser->fresh(),
                 CampaignActivity::TYPE_JOIN,
@@ -261,6 +269,7 @@ class CampaignController extends Controller
                 'data'    => [
                     'campaign_name'      => $campaign->name,
                     'required_purchases' => $campaign->required_purchases,
+                    'has_redeem_pin'     => $pinService->hasRedeemPin($onlineUser->fresh()),
                 ],
             ]);
         } catch (ValidationException $exception) {
@@ -411,6 +420,7 @@ class CampaignController extends Controller
                                 'campaign_id'        => $campaign->id,
                                 'campaign_name'      => $campaign->name,
                                 'type'               => 'item',
+                                'has_redeem_pin'     => app(\App\Services\OnlineUserService::class)->hasRedeemPin($completedUser),
                                 'is_completed'       => true,
                                 'completed_at'       => $completedCampaign->completed_at->format('Y-m-d H:i:s'),
                                 'message'            => 'Congratulations! You have completed this campaign.',
@@ -437,8 +447,9 @@ class CampaignController extends Controller
                 return response()->json([
                     'status' => true,
                     'data'   => [
-                        'campaign_id' => null,
-                        'activities'  => $historyUser
+                        'campaign_id'    => null,
+                        'has_redeem_pin' => app(\App\Services\OnlineUserService::class)->hasRedeemPin($historyUser),
+                        'activities'     => $historyUser
                             ? CampaignActivity::listForOnlineUser((int) $historyUser->id, 200)
                             : [],
                     ],
@@ -485,6 +496,7 @@ class CampaignController extends Controller
                         'campaign_id'    => $campaign->id,
                         'campaign_name'  => $campaign->name,
                         'type'           => 'percentage',
+                        'has_redeem_pin' => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
                         'discount_value' => (float) $campaign->discount_value,
                         'message'        => 'Please approach the branch for your discount.',
                         'activities'     => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
@@ -608,6 +620,7 @@ class CampaignController extends Controller
                     'campaign_id'        => $campaign->id,
                     'campaign_name'      => $campaign->name,
                     'type'               => 'item',
+                    'has_redeem_pin'     => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
                     'required_purchases' => $requiredPurchases,
                     'current_progress'   => $orderCount, // Actual order count (e.g., 5 for 5/8)
                     'total_orders'       => $orderCount,

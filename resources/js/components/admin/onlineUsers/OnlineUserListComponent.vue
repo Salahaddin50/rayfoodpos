@@ -327,6 +327,10 @@
                     <p v-if="selectedCashbackUser.cashback_joined_at" class="text-sm text-gray-600 mb-4">
                         <strong>{{ $t("label.joined_at") || "Joined At" }}:</strong> {{ selectedCashbackUser.cashback_joined_at }}
                     </p>
+                    <p class="text-sm text-gray-600 mb-4">
+                        <strong>{{ $t("label.redeem_pin") }}:</strong>
+                        {{ selectedCashbackUser.has_redeem_pin ? "✓ " + ($t("label.active") || "Set") : ($t("label.inactive") || "Not set") }}
+                    </p>
                 </div>
 
                 <div v-if="selectedCashbackUser.cashback_progress" class="space-y-4">
@@ -455,6 +459,14 @@
                     >
                         <span>{{ $t("button.remove_cashback") || "Remove Cashback" }}</span>
                     </button>
+                    <button
+                        v-if="selectedCashbackUser.has_redeem_pin"
+                        class="db-btn py-2 text-white bg-slate-600"
+                        type="button"
+                        @click.prevent="resetRedeemPinAction('cashback')"
+                    >
+                        <span>{{ $t("button.reset_redeem_pin") }}</span>
+                    </button>
                     <button class="db-btn py-2 text-white bg-gray-600" type="button" @click.prevent="closeCashbackStatusModal">
                         <span>{{ $t("button.close") }}</span>
                     </button>
@@ -482,6 +494,10 @@
                     </p>
                     <p v-if="selectedCampaignUser.campaign_joined_at" class="text-sm text-gray-600 mb-4">
                         <strong>{{ $t("label.joined_at") || "Joined At" }}:</strong> {{ selectedCampaignUser.campaign_joined_at }}
+                    </p>
+                    <p class="text-sm text-gray-600 mb-4">
+                        <strong>{{ $t("label.redeem_pin") }}:</strong>
+                        {{ selectedCampaignUser.has_redeem_pin ? "✓ " + ($t("label.active") || "Set") : ($t("label.inactive") || "Not set") }}
                     </p>
                 </div>
 
@@ -619,13 +635,21 @@
                     >
                         <span>{{ $t("button.reset_progress") }}</span>
                     </button>
-                    <button 
+                    <button
                         v-if="selectedCampaignUser.campaign_id"
-                        class="db-btn py-2 text-white bg-red-600" 
-                        type="button" 
+                        class="db-btn py-2 text-white bg-red-600"
+                        type="button"
                         @click.prevent="removeCampaign"
                     >
                         <span>{{ $t("button.remove_campaign") }}</span>
+                    </button>
+                    <button
+                        v-if="selectedCampaignUser.has_redeem_pin"
+                        class="db-btn py-2 text-white bg-slate-600"
+                        type="button"
+                        @click.prevent="resetRedeemPinAction('campaign')"
+                    >
+                        <span>{{ $t("button.reset_redeem_pin") }}</span>
                     </button>
                     <button class="db-btn py-2 text-white bg-gray-600" type="button" @click.prevent="closeCampaignStatusModal">
                         <span>{{ $t("button.close") }}</span>
@@ -1127,6 +1151,36 @@ export default {
                 }).catch((err) => {
                     this.loading.isActive = false;
                     alertService.error(err?.response?.data?.message || "Failed to remove campaign");
+                });
+            });
+        },
+        resetRedeemPinAction(kind) {
+            const user = kind === 'cashback' ? this.selectedCashbackUser : this.selectedCampaignUser;
+            if (!user) return;
+            appService.destroyConfirmation(this.$t("message.confirm_reset_redeem_pin") || "Clear this customer's redeem PIN? They will set a new one in the app.").then(() => {
+                this.loading.isActive = true;
+                this.$store.dispatch("onlineUser/resetRedeemPin", { id: user.id }).then(() => {
+                    this.$store.dispatch("onlineUser/lists", { paginate: 0, order_column: "last_order_at", order_type: "desc" })
+                        .then(() => {
+                            this.rows = this.onlineUsers || [];
+                            const updatedUser = this.rows.find(r => r.id === user.id);
+                            if (kind === 'cashback') {
+                                if (updatedUser) this.selectedCashbackUser = updatedUser;
+                                this.loadCashbackActivities();
+                            } else {
+                                if (updatedUser) this.selectedCampaignUser = updatedUser;
+                                this.loadCampaignActivities();
+                            }
+                            this.loading.isActive = false;
+                            alertService.success(this.$t("message.redeem_pin_cleared") || "Redeem PIN cleared.");
+                        })
+                        .catch(() => {
+                            this.loading.isActive = false;
+                            alertService.error("Failed to refresh data");
+                        });
+                }).catch((err) => {
+                    this.loading.isActive = false;
+                    alertService.error(err?.response?.data?.message || "Failed to reset PIN");
                 });
             });
         },
