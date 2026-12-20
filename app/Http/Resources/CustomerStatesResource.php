@@ -19,6 +19,8 @@ class CustomerStatesResource extends JsonResource
     {
         return [
             "total_customers" => $this->info['total_customers'],
+            "total_orders"    => $this->info['total_orders'] ?? $this->info['total_customers'],
+            "total_amounts"   => $this->info['total_amounts'] ?? [],
             "times"           => $this->info['times']
         ];
     }

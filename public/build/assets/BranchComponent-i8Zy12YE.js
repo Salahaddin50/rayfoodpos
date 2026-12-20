@@ -1,0 +1,1 @@
+import{_ as e,r as n,q as r,o as t}from"./app-B55ux-vq.js";const c={name:"BranchComponent"};function s(a,p,_,m,f,i){const o=n("router-view");return t(),r(o)}const d=e(c,[["render",s]]);export{d as default};

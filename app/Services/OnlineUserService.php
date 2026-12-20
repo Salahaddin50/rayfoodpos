@@ -162,6 +162,42 @@ class OnlineUserService
     }
 
     /**
+     * Campaign progress for one customer.
+     * An admin-set count stays as the baseline, then later paid matching pizzas are added.
+     */
+    public function campaignProgressCount(OnlineUser $onlineUser, $campaign, $ordersQuery): int
+    {
+        $itemRule = app(CampaignItemRule::class);
+        if ($onlineUser->campaign_manual_order_count === null) {
+            return $itemRule->countPurchases($ordersQuery, $campaign);
+        }
+
+        $manual = max(0, (int) $onlineUser->campaign_manual_order_count);
+        $adjustAt = $this->latestCampaignAdjustAt($onlineUser, (int) $campaign->id);
+        if (!$adjustAt) {
+            return $manual;
+        }
+
+        $laterQuery = clone $ordersQuery;
+        $laterQuery->where('order_datetime', '>', $adjustAt);
+
+        return $manual + $itemRule->countPurchases($laterQuery, $campaign);
+    }
+
+    private function latestCampaignAdjustAt(OnlineUser $onlineUser, int $campaignId)
+    {
+        if (!CampaignActivity::tableReady()) {
+            return null;
+        }
+
+        return CampaignActivity::where('online_user_id', $onlineUser->id)
+            ->where('campaign_id', $campaignId)
+            ->where('type', CampaignActivity::TYPE_ADJUST)
+            ->latest('id')
+            ->value('created_at');
+    }
+
+    /**
      * Apply cashback and campaign progress only after payment_status is paid.
      * Safe to call more than once for the same order.
      */

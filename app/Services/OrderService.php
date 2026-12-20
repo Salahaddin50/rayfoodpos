@@ -692,7 +692,11 @@ class OrderService
                                 $itemRule = $itemRule ?? app(CampaignItemRule::class);
                                 $itemRule->applyLegacyCategoryFilter($ordersQuery, $campaign);
 
-                                $completedCount = $itemRule->countPurchases($ordersQuery, $campaign);
+                                $completedCount = app(OnlineUserService::class)->campaignProgressCount(
+                                    $onlineUser,
+                                    $campaign,
+                                    $ordersQuery
+                                );
                                 $earnedRewards = (int) floor($completedCount / $requiredPurchases);
 
                                 // Claimed rewards stay used until that redeem order is canceled.

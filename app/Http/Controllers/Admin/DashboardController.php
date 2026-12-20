@@ -53,7 +53,11 @@ class DashboardController extends AdminController
     public function totalCustomers(Request $request): \Illuminate\Http\Response | array | \Illuminate\Contracts\Foundation\Application | \Illuminate\Contracts\Routing\ResponseFactory
     {
         try {
-            return ['data' => ['total_customers' => $this->dashboardService->totalCustomers($request)]];
+            $totalOnlineUsers = $this->dashboardService->totalCustomers($request);
+            return ['data' => [
+                'total_customers' => $totalOnlineUsers,
+                'total_online_users' => $totalOnlineUsers,
+            ]];
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

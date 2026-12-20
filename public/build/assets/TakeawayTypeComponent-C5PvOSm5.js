@@ -1,0 +1,1 @@
+import{_ as o,r as n,q as t,o as a}from"./app-B55ux-vq.js";const r={name:"TakeawayTypeComponent"};function s(c,p,_,m,f,i){const e=n("router-view");return a(),t(e)}const d=o(r,[["render",s]]);export{d as default};

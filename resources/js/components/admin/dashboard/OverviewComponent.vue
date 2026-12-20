@@ -41,7 +41,7 @@
                         <i class="lab lab-total-customers lab-font-size-24 lab-color-cornflower-blue"></i>
                     </div>
                     <div>
-                        <h3 class="font-medium text-white">{{ $t('label.total_customers') }}</h3>
+                        <h3 class="font-medium text-white">{{ $t('label.total_online_users') }}</h3>
                         <h4 class="font-semibold text-[22px] leading-[34px] text-white">{{ total_customers }}</h4>
                     </div>
                 </div>
@@ -122,7 +122,7 @@ export default {
             ]).then((results) => {
                 this.total_sales = results[0].data.data.total_sales;
                 this.total_orders = results[1].data.data.total_orders;
-                this.total_customers = results[2].data.data.total_customers;
+                this.total_customers = results[2].data.data.total_online_users ?? results[2].data.data.total_customers;
                 this.total_menu_items = results[3].data.data.total_menu_items;
                 this.loading.isActive = false;
             }).catch((err) => {

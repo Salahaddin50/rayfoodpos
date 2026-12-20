@@ -104,6 +104,7 @@ class OnlineUser extends Model
                 $query->where('whatsapp_number', 'LIKE', '%' . substr($this->whatsapp, -9))
                     ->orWhere('whatsapp_number', $this->whatsapp);
             })
+            ->where('payment_status', \App\Enums\PaymentStatus::PAID)
             ->whereIn('status', $completedStatuses);
 
         // Filter by join date
@@ -121,11 +122,12 @@ class OnlineUser extends Model
         $itemRule = app(\App\Services\CampaignItemRule::class);
         $itemRule->applyLegacyCategoryFilter($ordersQuery, $campaign);
 
-        // Use manual order count if set, otherwise calculate from orders
-        $calculatedOrderCount = $itemRule->countPurchases($ordersQuery, $campaign);
-        $orderCount = $this->campaign_manual_order_count !== null 
-            ? $this->campaign_manual_order_count 
-            : $calculatedOrderCount;
+        // Admin-set counts stay as the baseline, then later paid pizzas still increase progress.
+        $orderCount = app(\App\Services\OnlineUserService::class)->campaignProgressCount(
+            $this,
+            $campaign,
+            $ordersQuery
+        );
         $requiredPurchases = $campaign->required_purchases ?? 8;
 
         // Count claimed rewards that were not canceled.

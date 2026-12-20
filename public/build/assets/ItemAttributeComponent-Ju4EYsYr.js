@@ -1,0 +1,1 @@
+import{_ as t,r as o,q as n,o as r}from"./app-B55ux-vq.js";const s={name:"ItemAttributeComponent"};function c(a,p,_,m,i,u){const e=o("router-view");return r(),n(e)}const d=t(s,[["render",c]]);export{d as default};

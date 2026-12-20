@@ -1,0 +1,1 @@
+import{_ as o,r as t,q as n,o as r}from"./app-B55ux-vq.js";const s={name:"ItemCategoryComponent"};function a(c,p,_,m,f,i){const e=t("router-view");return r(),n(e)}const C=o(s,[["render",a]]);export{C as default};

@@ -5,15 +5,13 @@ namespace App\Services;
 use Exception;
 use Carbon\Carbon;
 use App\Models\Item;
-use App\Models\User;
+use App\Models\OnlineUser;
 use App\Models\Order;
 use App\Enums\Source;
 use App\Enums\OrderType;
-use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use Illuminate\Http\Request;
 use App\Libraries\AppLibrary;
-use App\Enums\Role as EnumRole;
 use Illuminate\Support\Facades\Log;
 use App\Libraries\QueryExceptionLibrary;
 
@@ -90,22 +88,29 @@ class DashboardService
 
         $timeArray = ["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"];
 
-        // Optimized: Single query to get all orders in date range with hour extracted
+        // One query for hourly order counts and order totals in the selected range
         $ordersByHour = Order::whereDate('order_datetime', '>=', $first_date)
             ->whereDate('order_datetime', '<=', $last_date)
-            ->selectRaw('HOUR(order_datetime) as hour, COUNT(*) as count')
+            ->selectRaw('HOUR(order_datetime) as hour, COUNT(*) as count, COALESCE(SUM(total), 0) as amount')
             ->groupBy('hour')
-            ->pluck('count', 'hour')
-            ->toArray();
+            ->get()
+            ->keyBy(function ($row) {
+                return (int) $row->hour;
+            });
 
         // Map results to time slots
-        $totalCustomerArray = [];
+        $totalOrdersArray = [];
+        $totalAmountsArray = [];
         foreach ($timeArray as $timeSlot) {
-            $hour = (int)Carbon::parse($timeSlot)->format('H');
-            $totalCustomerArray[] = $ordersByHour[$hour] ?? 0;
+            $hour = (int) Carbon::parse($timeSlot)->format('H');
+            $row = $ordersByHour->get($hour);
+            $totalOrdersArray[] = (int) ($row->count ?? 0);
+            $totalAmountsArray[] = floatval(AppLibrary::flatAmountFormat($row->amount ?? 0));
         }
 
-        $customerSateArray['total_customers'] = $totalCustomerArray;
+        $customerSateArray['total_customers'] = $totalOrdersArray;
+        $customerSateArray['total_orders'] = $totalOrdersArray;
+        $customerSateArray['total_amounts'] = $totalAmountsArray;
         $customerSateArray['times'] = $timeArray;
 
         return $customerSateArray;
@@ -138,7 +143,7 @@ class DashboardService
                 $first_date = Date('Y-m-01', strtotime(Carbon::today()->toDateString()));
                 $last_date  = Date('Y-m-t', strtotime(Carbon::today()->toDateString()));
             }
-            return Order::where('status', OrderStatus::DELIVERED)->whereDate('order_datetime', '>=', $first_date)->whereDate('order_datetime', '<=', $last_date)->count();
+            return Order::whereDate('order_datetime', '>=', $first_date)->whereDate('order_datetime', '<=', $last_date)->count();
         } catch (Exception $exception) {
             Log::info($exception->getMessage());
             throw new Exception(QueryExceptionLibrary::message($exception), 422);
@@ -155,7 +160,7 @@ class DashboardService
                 $first_date = Date('Y-m-01', strtotime(Carbon::today()->toDateString()));
                 $last_date  = Date('Y-m-t', strtotime(Carbon::today()->toDateString()));
             }
-            return User::role(EnumRole::CUSTOMER)->whereDate('created_at', '>=', $first_date)->whereDate('created_at', '<=', $last_date)->count();
+            return OnlineUser::whereDate('created_at', '>=', $first_date)->whereDate('created_at', '<=', $last_date)->count();
         } catch (Exception $exception) {
             Log::info($exception->getMessage());
             throw new Exception(QueryExceptionLibrary::message($exception), 422);

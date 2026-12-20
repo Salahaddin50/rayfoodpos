@@ -564,11 +564,12 @@ class CampaignController extends Controller
             $itemRule = app(\App\Services\CampaignItemRule::class);
             $itemRule->applyLegacyCategoryFilter($ordersQuery, $campaign);
 
-            // Use manual order count if set, otherwise calculate from orders
-            $calculatedOrderCount = $itemRule->countPurchases($ordersQuery, $campaign);
-            $orderCount = $onlineUser->campaign_manual_order_count !== null 
-                ? $onlineUser->campaign_manual_order_count 
-                : $calculatedOrderCount;
+            // Admin-set counts stay as the baseline, then later paid pizzas still increase progress.
+            $orderCount = app(\App\Services\OnlineUserService::class)->campaignProgressCount(
+                $onlineUser,
+                $campaign,
+                $ordersQuery
+            );
             $requiredPurchases = $campaign->required_purchases ?? 8;
             
             // Debug: Get actual orders for logging
@@ -587,7 +588,7 @@ class CampaignController extends Controller
                 'campaign_id' => $campaign->id,
                 'campaign_joined_at' => $onlineUser->campaign_joined_at,
                 'campaign_manual_order_count' => $onlineUser->campaign_manual_order_count,
-                'calculated_order_count' => $calculatedOrderCount,
+                'calculated_order_count' => $orderCount,
                 'campaign_start_date' => $campaign->start_date,
                 'campaign_end_date' => $campaign->end_date,
                 'order_count' => $orderCount,

@@ -4,14 +4,20 @@
     <div class="db-card">
       <div class="db-card-header">
         <h3 class="db-card-title">{{ $t('label.order_stats') }}</h3>
-        <div id="customer-range" class="cursor-pointer flex items-center gap-3 custom-datepicker">
-          <Datepicker hideInputIcon autoApply :enableTimePicker="false" utc="false" @update:modelValue="customerStates"
-            v-model="date" range :preset-ranges="presetRanges">
-            <template #yearly="{ label, range, presetDateRange }">
-              <span @click="presetDateRange(range)">{{ label }}</span>
-            </template>
-          </Datepicker>
-          <i class="lab lab-calendar lab-font-size-24 lab-color-pink"></i>
+        <div class="flex flex-wrap items-center justify-center sm:justify-end gap-3">
+          <select v-model="metric" @change="renderChart" class="db-field-control !w-auto min-w-[160px] cursor-pointer">
+            <option value="count">{{ $t('label.number_of_orders') }}</option>
+            <option value="amount">{{ $t('label.total_amount') }}</option>
+          </select>
+          <div id="customer-range" class="cursor-pointer flex items-center gap-3 custom-datepicker">
+            <Datepicker hideInputIcon autoApply :enableTimePicker="false" utc="false" @update:modelValue="customerStates"
+              v-model="date" range :preset-ranges="presetRanges">
+              <template #yearly="{ label, range, presetDateRange }">
+                <span @click="presetDateRange(range)">{{ label }}</span>
+              </template>
+            </Datepicker>
+            <i class="lab lab-calendar lab-font-size-24 lab-color-pink"></i>
+          </div>
         </div>
       </div>
       <div class="db-card-body">
@@ -25,7 +31,6 @@
 import LoadingComponent from "../components/LoadingComponent";
 import Datepicker from "@vuepic/vue-datepicker";
 import "@vuepic/vue-datepicker/dist/main.css";
-import { ref, onMounted } from 'vue';
 import { endOfMonth, endOfYear, startOfMonth, startOfYear, subMonths, subYears } from 'date-fns';
 
 export default {
@@ -36,7 +41,9 @@ export default {
       loading: {
         isActive: false,
       },
-
+      metric: "count",
+      chart: null,
+      chartData: null,
       date: null,
       first_date: null,
       last_date: null,
@@ -61,7 +68,12 @@ export default {
     const endDate = new Date(date.getFullYear(), date.getMonth() + 1, 0);
     this.date = [startDate, endDate];
     this.customerStates();
-
+  },
+  beforeUnmount() {
+    if (this.chart) {
+      this.chart.destroy();
+      this.chart = null;
+    }
   },
   methods: {
     customerStates: function (e) {
@@ -79,57 +91,99 @@ export default {
       this.loading.isActive = true;
 
       this.$store.dispatch("dashboard/customerStates", date).then((res) => {
-        let options = {
-          series: [{
-            name: this.$t('menu.customers'),
-            data: res.data.data.total_customers,
-          }],
-          chart: {
-            type: 'bar',
-            height: 300,
-            parentHeightOffset: 0,
-            zoom: { enabled: false },
-            toolbar: { show: false },
-          },
-          plotOptions: {
-            bar: {
-              horizontal: false,
-              columnWidth: '40%',
-              endingShape: 'rounded'
-            },
-          },
-          stroke: {
-            show: true,
-            width: 2,
-            colors: ['#567DFF']
-          },
-          xaxis: {
-            categories: res.data.data.times,
-          },
-          fill: {
-            opacity: 1
-          },
-          tooltip: {
-            style: {
-              fontSize: '14px',
-              fontFamily: 'inherit',
-            }
-          },
-          colors: ['#567DFF'],
-          grid: { show: false, },
-          yaxis: { show: false },
-          dataLabels: { enabled: false },
-        };
-
-        let chart = new ApexCharts(document.querySelector("#column-chart"), options);
-        chart.render();
-        if (date.first_date !== '' && date.last_date !== '') {
-          chart.updateSeries([{ data: res.data.data.total_customers }]);
-        }
+        this.chartData = res.data.data;
+        this.renderChart();
         this.loading.isActive = false;
-      }).catch((err) => {
+      }).catch(() => {
         this.loading.isActive = false;
       });
+    },
+    renderChart: function () {
+      if (!this.chartData) {
+        return;
+      }
+
+      const isAmount = this.metric === "amount";
+      const seriesData = (isAmount
+        ? (this.chartData.total_amounts || [])
+        : (this.chartData.total_orders || this.chartData.total_customers || [])
+      ).map((value) => Number(value) || 0);
+      const seriesName = isAmount ? this.$t('label.total_amount') : this.$t('label.number_of_orders');
+      const seriesMax = Math.max(...seriesData, 0);
+
+      const options = {
+        series: [{
+          name: seriesName,
+          data: seriesData,
+        }],
+        chart: {
+          type: 'bar',
+          height: 300,
+          parentHeightOffset: 0,
+          zoom: { enabled: false },
+          toolbar: { show: false },
+        },
+        plotOptions: {
+          bar: {
+            horizontal: false,
+            columnWidth: '40%',
+            endingShape: 'rounded'
+          },
+        },
+        stroke: {
+          show: true,
+          width: 2,
+          colors: ['#567DFF']
+        },
+        xaxis: {
+          categories: this.chartData.times,
+        },
+        fill: {
+          opacity: 1
+        },
+        tooltip: {
+          style: {
+            fontSize: '14px',
+            fontFamily: 'inherit',
+          },
+          y: {
+            formatter: function (value) {
+              if (isAmount) {
+                return '₼' + Number(value).toFixed(2);
+              }
+              return String(Math.round(Number(value)));
+            }
+          }
+        },
+        colors: ['#567DFF'],
+        grid: { show: false, },
+        yaxis: {
+          show: true,
+          min: 0,
+          max: seriesMax > 0 ? undefined : 1,
+          forceNiceScale: true,
+          labels: {
+            formatter: function (value) {
+              if (!Number.isFinite(value)) {
+                return isAmount ? '₼0' : '0';
+              }
+              if (isAmount) {
+                return '₼' + Number(value).toFixed(0);
+              }
+              return String(Math.round(Number(value)));
+            }
+          }
+        },
+        dataLabels: { enabled: false },
+      };
+
+      if (this.chart) {
+        this.chart.destroy();
+        this.chart = null;
+      }
+
+      this.chart = new ApexCharts(document.querySelector("#column-chart"), options);
+      this.chart.render();
     },
   },
 }
