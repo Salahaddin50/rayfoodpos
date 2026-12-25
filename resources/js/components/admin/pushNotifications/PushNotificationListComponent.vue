@@ -13,10 +13,6 @@
                         <b class="text-heading">{{ customerTokenCount }}</b>
                         {{ $t("label.customer_pwa_devices") }}
                     </div>
-                    <div>
-                        <b class="text-heading">{{ adminDeviceCount }}</b>
-                        {{ $t("label.admin_devices") }}
-                    </div>
                 </div>
             </div>
             <div class="db-card-body pt-0">
@@ -85,7 +81,6 @@ export default {
             loading: { isActive: false },
             sending: false,
             customerTokenCount: 0,
-            adminDeviceCount: 0,
             broadcastForm: {
                 title: "",
                 description: "",
@@ -101,11 +96,9 @@ export default {
             this.loading.isActive = true;
             this.$store.dispatch("notification/customerTokenStats").then((res) => {
                 this.customerTokenCount = Number(res?.data?.customer_pwa_count ?? res?.data?.count ?? 0);
-                this.adminDeviceCount = Number(res?.data?.admin_device_count ?? 0);
                 this.loading.isActive = false;
             }).catch(() => {
                 this.customerTokenCount = 0;
-                this.adminDeviceCount = 0;
                 this.loading.isActive = false;
             });
         },

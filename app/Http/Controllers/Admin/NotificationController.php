@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\CustomerDeviceToken;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,6 +9,7 @@ use App\Services\NotificationService;
 use App\Http\Requests\NotificationRequest;
 use App\Http\Resources\NotificationResource;
 use App\Services\FirebaseService;
+use App\Services\PushTokenService;
 use Illuminate\Routing\Controllers\Middleware;
 
 class NotificationController extends AdminController
@@ -106,36 +106,22 @@ class NotificationController extends AdminController
     }
 
     /**
-     * Count registered customer PWA device tokens.
+     * Count customer PWA devices that belong to signed-in customers.
      */
     public function customerTokenStats(): JsonResponse
     {
-        $count = CustomerDeviceToken::query()->count();
-
-        // Staff/admin browser tokens (users.web_token/device_token) are a
-        // separate bucket — they do NOT count as customer PWA devices.
-        $adminCount = 0;
-        try {
-            $adminCount = \App\Models\User::query()
-                ->where(function ($q) {
-                    $q->whereNotNull('web_token')->where('web_token', '!=', '')
-                      ->orWhereNotNull('device_token')->where('device_token', '!=', '');
-                })
-                ->count();
-        } catch (\Throwable $e) {
-            $adminCount = 0;
-        }
+        $count = count(app(PushTokenService::class)->signedInCustomerTokens());
 
         return new JsonResponse([
             'status'             => true,
             'count'              => $count,
             'customer_pwa_count' => $count,
-            'admin_device_count' => $adminCount,
+            'admin_device_count' => 0,
         ]);
     }
 
     /**
-     * Broadcast a push notification to all registered customer PWA devices.
+     * Broadcast a push notification to signed-in customer PWA devices.
      */
     public function broadcastCustomers(Request $request): JsonResponse
     {
@@ -145,52 +131,15 @@ class NotificationController extends AdminController
             'url'         => 'nullable|string|max:255',
         ]);
 
-        // All registered PWA/web push devices: customer PWA tokens plus
-        // admin/staff tokens. Previously this only used customer tokens, so
-        // a successfully saved admin/PWA token still produced a 422 and no
-        // notification was ever sent to the device that was testing it.
-        $customerTokens = CustomerDeviceToken::query()
-            ->pluck('token')
-            ->filter()
-            ->values()
-            ->all();
-
-        $adminTokens = [];
-        try {
-            \App\Models\User::query()
-                ->where(function ($q) {
-                    $q->whereNotNull('web_token')->where('web_token', '!=', '')
-                      ->orWhereNotNull('device_token')->where('device_token', '!=', '')
-                      ->orWhereNotNull('web_tokens');
-                })
-                ->get(['web_token', 'device_token', 'web_tokens'])
-                ->each(function ($user) use (&$adminTokens) {
-                    if (!empty($user->web_token)) {
-                        $adminTokens[] = $user->web_token;
-                    }
-                    if (!empty($user->device_token)) {
-                        $adminTokens[] = $user->device_token;
-                    }
-                    if (is_array($user->web_tokens)) {
-                        foreach ($user->web_tokens as $t) {
-                            if (!empty($t)) {
-                                $adminTokens[] = $t;
-                            }
-                        }
-                    }
-                });
-        } catch (\Throwable $e) {
-            $adminTokens = [];
-        }
-
-        $customerCount = count(array_unique($customerTokens));
-        $adminCount    = count(array_unique($adminTokens));
-        $tokens = array_values(array_unique(array_filter(array_merge($customerTokens, $adminTokens))));
+        // Only devices that registered while the customer was signed in,
+        // and whose WhatsApp still has an active customer session.
+        $tokens = app(PushTokenService::class)->signedInCustomerTokens();
+        $customerCount = count($tokens);
 
         if (empty($tokens)) {
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'No PWA devices registered yet (0 customer PWA, 0 admin). Open the PWA, tap "Enable notifications", allow, then send again.',
+                'message' => 'No signed-in customer devices are ready. The customer must sign in, open the app, and allow notifications.',
                 'customer_pwa_count' => 0,
                 'admin_device_count' => 0,
             ], 422);
@@ -219,10 +168,10 @@ class NotificationController extends AdminController
             $reason = !empty($result['last_error']) ? ' FCM error: ' . $result['last_error'] : '';
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'Send failed for all PWA devices (' . $failed . ').' . $reason,
+                'message' => 'Send failed for all signed-in customer devices (' . $failed . ').' . $reason,
                 'count'   => count($tokens),
                 'customer_pwa_count' => $customerCount,
-                'admin_device_count' => $adminCount,
+                'admin_device_count' => 0,
                 'success' => $success,
                 'failed'  => $failed,
                 'last_error' => $result['last_error'] ?? null,
@@ -231,10 +180,10 @@ class NotificationController extends AdminController
 
         return new JsonResponse([
             'status'  => true,
-            'message' => "Sent to {$success} PWA device(s) ({$customerCount} customer, {$adminCount} admin/staff)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
+            'message' => "Sent to {$success} signed-in customer device(s)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
             'count'   => count($tokens),
             'customer_pwa_count' => $customerCount,
-            'admin_device_count' => $adminCount,
+            'admin_device_count' => 0,
             'success' => $success,
             'failed'  => $failed,
         ]);

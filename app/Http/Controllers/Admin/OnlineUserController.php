@@ -48,7 +48,8 @@ class OnlineUserController extends Controller implements HasMiddleware
 
             return OnlineUserResource::collection(
                 OnlineUser::with(['campaign', 'cashback'])
-                    ->orderByDesc('last_order_at')
+                    ->orderByRaw('COALESCE(last_order_at, created_at) DESC')
+                    ->orderByDesc('id')
                     ->get()
             );
         } catch (Exception $exception) {

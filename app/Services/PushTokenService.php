@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CustomerDeviceToken;
+use App\Models\OnlineUserSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
@@ -15,6 +16,39 @@ class PushTokenService
         }
 
         return CustomerDeviceToken::query()
+            ->pluck('token')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Customer PWA tokens that belong to a customer who is signed in now.
+     * A token counts only when this device registered while signed in
+     * and that WhatsApp still has an active customer session.
+     */
+    public function signedInCustomerTokens(): array
+    {
+        if (!Schema::hasTable('customer_device_tokens') || !Schema::hasTable('online_user_sessions')) {
+            return [];
+        }
+
+        $signedInWhatsapps = OnlineUserSession::query()
+            ->whereNotNull('whatsapp')
+            ->where('whatsapp', '!=', '')
+            ->distinct()
+            ->pluck('whatsapp')
+            ->filter()
+            ->values();
+
+        if ($signedInWhatsapps->isEmpty()) {
+            return [];
+        }
+
+        return CustomerDeviceToken::query()
+            ->whereNotNull('online_user_id')
+            ->whereIn('whatsapp', $signedInWhatsapps)
             ->pluck('token')
             ->filter()
             ->unique()

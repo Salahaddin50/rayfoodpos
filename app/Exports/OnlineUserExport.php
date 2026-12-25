@@ -13,7 +13,7 @@ class OnlineUserExport implements FromCollection, WithHeadings
     {
         $rows = [];
 
-        foreach (OnlineUser::query()->orderByDesc('last_order_at')->get() as $u) {
+        foreach (OnlineUser::query()->orderByRaw('COALESCE(last_order_at, created_at) DESC')->orderByDesc('id')->get() as $u) {
             $rows[] = [
                 $u->whatsapp,
                 $u->location,

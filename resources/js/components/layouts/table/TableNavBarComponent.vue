@@ -31,8 +31,9 @@
                         </div>
 
                         <button v-if="customerSignedIn" type="button" @click.prevent="signOutCustomer"
-                            class="flex items-center justify-center w-fit rounded-3xl text-xs font-medium h-8 px-2.5 border border-gray-200 text-heading bg-white">
-                            {{ $t('button.sign_out') }}
+                            class="flex items-center justify-center gap-1.5 w-fit rounded-3xl text-xs font-medium h-8 px-2.5 border border-gray-200 text-heading bg-white">
+                            <i class="fa-solid fa-right-from-bracket text-sm" aria-hidden="true"></i>
+                            <span class="whitespace-nowrap">{{ $t('button.sign_out') }}</span>
                         </button>
                         <button @click.prevent="openCanvas('cart')" type="button"
                             class="webcart flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-2.5 transition text-white bg-primary hover:bg-primary-dark">
@@ -174,8 +175,9 @@
                 </div>
 
                 <button v-if="customerSignedIn" type="button" @click.prevent="signOutCustomer"
-                    class="hidden lg:flex items-center justify-center w-fit rounded-3xl text-sm font-medium h-8 px-3 border border-gray-200 text-heading bg-white">
-                    {{ $t('button.sign_out') }}
+                    class="hidden lg:flex items-center justify-center gap-1.5 w-fit rounded-3xl text-sm font-medium h-8 px-3 border border-gray-200 text-heading bg-white">
+                    <i class="fa-solid fa-right-from-bracket text-sm" aria-hidden="true"></i>
+                    <span class="whitespace-nowrap">{{ $t('button.sign_out') }}</span>
                 </button>
                 <button @click.prevent="openCanvas('cart')"
                     class="webcart hidden lg:flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 transition text-white bg-primary hover:bg-primary-dark">
