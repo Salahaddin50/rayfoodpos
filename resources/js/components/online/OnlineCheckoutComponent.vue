@@ -47,8 +47,9 @@
                                 <select 
                                     ref="countryCodeSelect"
                                     v-model="countryCode" 
-                                    class="db-field-control w-32 flex-shrink-0"
+                                    class="db-field-control w-32 flex-shrink-0 disabled:bg-gray-50 disabled:text-heading disabled:opacity-100 disabled:cursor-not-allowed"
                                     :class="errors.whatsapp_number ? 'invalid' : ''"
+                                    :disabled="customerSignedIn"
                                     @change="updateWhatsAppNumber"
                                 >
                                     <option v-for="country in countryCodes" :key="country.code" :value="country.dial_code">
@@ -61,12 +62,14 @@
                                     v-model="phoneNumber"
                                     @input="updateWhatsAppNumber"
                                     :placeholder="$t('label.enter_phone_number')"
-                                    class="db-field-control flex-1"
+                                    class="db-field-control flex-1 read-only:bg-gray-50 read-only:cursor-not-allowed"
                                     :class="errors.whatsapp_number ? 'invalid' : ''"
+                                    :readonly="customerSignedIn"
                                     maxlength="15"
                                 >
                             </div>
                             <small v-if="errors.whatsapp_number" class="db-field-alert">{{ errors.whatsapp_number[0] }}</small>
+                            <small v-else-if="customerSignedIn" class="text-xs text-gray-500 mt-1 block">{{ $t('message.signed_in_as', { phone: checkoutProps.form.whatsapp_number }) }}</small>
                             <small v-else class="text-xs text-gray-500 mt-1 block">{{ $t('message.phone_number_format_hint') }}</small>
                             
                             <label for="location" class="db-field-label required mt-4">{{ $t('label.delivery_location') }}</label>
@@ -548,6 +551,9 @@ export default {
         setting: function () {
             return this.$store.getters['frontendSetting/lists'];
         },
+        customerSignedIn: function () {
+            return !!readCustomerSession();
+        },
         carts: function () {
             return this.$store.getters['tableCart/lists'];
         },
@@ -778,7 +784,7 @@ export default {
         },
         applySignedInWhatsapp: function () {
             const session = readCustomerSession();
-            if (!session || !session.whatsapp || this.phoneNumber) return;
+            if (!session || !session.whatsapp) return;
             const parts = splitWhatsapp(session.whatsapp);
             this.countryCode = parts.countryCode;
             this.phoneNumber = parts.phoneNumber;
@@ -796,6 +802,10 @@ export default {
             return selectedCode + phoneDigits;
         },
         updateWhatsAppNumber: function () {
+            if (this.customerSignedIn) {
+                this.applySignedInWhatsapp();
+                return;
+            }
             this.phoneNumber = this.phoneNumber.replace(/[^\d]/g, '');
             const code = (this.$refs.countryCodeSelect && this.$refs.countryCodeSelect.value) || this.countryCode;
             this.checkoutProps.form.whatsapp_number = this.buildWhatsAppNumber(code, this.phoneNumber);
@@ -1024,9 +1034,12 @@ export default {
 
             this.loading.isActive = true;
 
+            this.applySignedInWhatsapp();
             const code = (this.$refs.countryCodeSelect && this.$refs.countryCodeSelect.value) || this.countryCode;
             const phone = (this.phoneNumber || '').replace(/\D/g, '');
-            this.checkoutProps.form.whatsapp_number = this.buildWhatsAppNumber(code, phone);
+            this.checkoutProps.form.whatsapp_number = this.customerSignedIn
+                ? readCustomerSession().whatsapp
+                : this.buildWhatsAppNumber(code, phone);
             this.checkoutProps.form.branch_id = parseInt(this.$route.params.branchId);
             this.checkoutProps.form.subtotal = this.subtotal;
             this.checkoutProps.form.delivery_charge = this.pickupCost; // Store pickup cost in delivery_charge field

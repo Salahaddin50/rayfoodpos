@@ -513,6 +513,11 @@ class OrderService
                 'campaign_redeem' => $request->input('campaign_redeem'),
             ]);
             
+            $session = app(CustomerSessionService::class)->fromRequest($request);
+            if ($session) {
+                $request->merge(['whatsapp_number' => $session['whatsapp']]);
+            }
+
             DB::transaction(function () use ($request) {
                 // Security: Validate customer exists and use fallback
                 $customer = User::find($request->customer_id);

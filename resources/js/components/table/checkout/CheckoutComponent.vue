@@ -48,7 +48,8 @@
                                 <select 
                                     ref="countryCodeSelect"
                                     v-model="countryCode" 
-                                    class="db-field-control w-32 flex-shrink-0"
+                                    class="db-field-control w-32 flex-shrink-0 disabled:bg-gray-50 disabled:text-heading disabled:opacity-100 disabled:cursor-not-allowed"
+                                    :disabled="customerSignedIn"
                                     @change="updateWhatsAppNumber"
                                 >
                                     <option v-for="country in countryCodes" :key="country.code" :value="country.dial_code">
@@ -61,11 +62,13 @@
                                     v-model="phoneNumber"
                                     @input="updateWhatsAppNumber"
                                     :placeholder="$t('label.enter_phone_number')"
-                                    class="db-field-control flex-1"
+                                    class="db-field-control flex-1 read-only:bg-gray-50 read-only:cursor-not-allowed"
+                                    :readonly="customerSignedIn"
                                     maxlength="15"
                                 >
                             </div>
-                            <small class="text-xs text-gray-500 mt-1 block">{{ $t('message.whatsapp_optional_hint') }}</small>
+                            <small v-if="customerSignedIn" class="text-xs text-gray-500 mt-1 block">{{ $t('message.signed_in_as', { phone: checkoutProps.form.whatsapp_number }) }}</small>
+                            <small v-else class="text-xs text-gray-500 mt-1 block">{{ $t('message.whatsapp_optional_hint') }}</small>
                         </div>
                     </div>
 
@@ -454,6 +457,9 @@ export default {
         setting: function () {
             return this.$store.getters['frontendSetting/lists'];
         },
+        customerSignedIn: function () {
+            return !!readCustomerSession();
+        },
         carts: function () {
             return this.$store.getters['tableCart/lists'];
         },
@@ -550,7 +556,7 @@ export default {
         },
         applySignedInWhatsapp: function () {
             const session = readCustomerSession();
-            if (!session || !session.whatsapp || this.phoneNumber) return;
+            if (!session || !session.whatsapp) return;
             const parts = splitWhatsapp(session.whatsapp);
             this.countryCode = parts.countryCode;
             this.phoneNumber = parts.phoneNumber;
@@ -568,6 +574,10 @@ export default {
             return selectedCode + phoneDigits;
         },
         updateWhatsAppNumber: function () {
+            if (this.customerSignedIn) {
+                this.applySignedInWhatsapp();
+                return;
+            }
             this.phoneNumber = this.phoneNumber.replace(/[^\d]/g, '');
             const code = (this.$refs.countryCodeSelect && this.$refs.countryCodeSelect.value) || this.countryCode;
             this.checkoutProps.form.whatsapp_number = this.buildWhatsAppNumber(code, this.phoneNumber);
@@ -671,9 +681,12 @@ export default {
 
                 this.checkoutProps.form.dining_table_id = table.id;
                 this.checkoutProps.form.branch_id = table.branch_id;
+            this.applySignedInWhatsapp();
             const code = (this.$refs.countryCodeSelect && this.$refs.countryCodeSelect.value) || this.countryCode;
             const phone = (this.phoneNumber || '').replace(/\D/g, '');
-            this.checkoutProps.form.whatsapp_number = this.buildWhatsAppNumber(code, phone);
+            this.checkoutProps.form.whatsapp_number = this.customerSignedIn
+                ? readCustomerSession().whatsapp
+                : this.buildWhatsAppNumber(code, phone);
             this.checkoutProps.form.subtotal = this.subtotal;
             
             // IMPORTANT: Do NOT send campaign discount in discount field
