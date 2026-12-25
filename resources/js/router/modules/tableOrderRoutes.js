@@ -2,6 +2,7 @@ import TableMenuComponent from "../../components/table/tableMenu/TableMenuCompon
 import SearchItemComponent from "../../components/table/search/SearchItemComponent.vue";
 import PageComponent from "../../components/table/page/PageComponent.vue";
 import CheckoutComponent from "../../components/table/checkout/CheckoutComponent.vue";
+import CustomerAccountComponent from "../../components/online/CustomerAccountComponent.vue";
 import OrderDetailsComponent from "../../components/table/order/OrderDetailsComponent.vue";
 
 export default [
@@ -27,6 +28,15 @@ export default [
         path: "/page/:slug/:pageSlug",
         component: PageComponent,
         name: "table.page",
+        meta: {
+            isTable: true,
+            auth: false,
+        },
+    },
+    {
+        path: "/account/:slug",
+        component: CustomerAccountComponent,
+        name: "table.account",
         meta: {
             isTable: true,
             auth: false,

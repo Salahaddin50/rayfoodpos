@@ -369,6 +369,7 @@ import IsAdvanceOrderEnum from "../../../enums/modules/isAdvanceOrderEnum";
 import router from "../../../router";
 import alertService from "../../../services/alertService";
 import axios from "axios";
+import { readCustomerSession, splitWhatsapp } from "../../../services/customerSession";
 
 export default {
     name: "CheckoutComponent",
@@ -431,6 +432,7 @@ export default {
             this.$router.push({ name: 'table.menu.table', params: { slug: this.$route.params.slug } });
         }
         
+        this.applySignedInWhatsapp();
         // Fetch campaign status if phone number is already set
         if (this.checkoutProps.form.whatsapp_number) {
             this.$nextTick(() => {
@@ -545,6 +547,14 @@ export default {
             if (!this.isCampaignFreeCartLine(cartIndex)) return cart.total;
             const quantity = Number(cart.quantity) || 1;
             return Math.max(0, parseFloat(cart.total || 0) - (parseFloat(cart.total || 0) / quantity));
+        },
+        applySignedInWhatsapp: function () {
+            const session = readCustomerSession();
+            if (!session || !session.whatsapp || this.phoneNumber) return;
+            const parts = splitWhatsapp(session.whatsapp);
+            this.countryCode = parts.countryCode;
+            this.phoneNumber = parts.phoneNumber;
+            this.checkoutProps.form.whatsapp_number = session.whatsapp;
         },
         buildWhatsAppNumber: function (selectedCode, phoneDigits) {
             const codes = ['994', '966', '971', '91', '92', '90', '86', '81', '44', '49', '39', '34', '33', '7', '1'];

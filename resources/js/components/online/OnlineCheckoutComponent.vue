@@ -464,6 +464,7 @@ import IsAdvanceOrderEnum from "../../enums/modules/isAdvanceOrderEnum";
 import router from "../../router";
 import alertService from "../../services/alertService";
 import axios from "axios";
+import { readCustomerSession, splitWhatsapp } from "../../services/customerSession";
 
 export default {
     name: "OnlineCheckoutComponent",
@@ -538,6 +539,7 @@ export default {
             this.$store.dispatch("frontendBranch/lists", { paginate: 0 });
         }
 
+        this.applySignedInWhatsapp();
         // If user already typed phone (e.g., browser back), refresh campaign status
         this.fetchCampaignStatus();
         this.fetchCashbackStatus();
@@ -773,6 +775,14 @@ export default {
         },
         currencyFormat: function (amount, decimal, currency, position) {
             return appService.currencyFormat(amount, decimal, currency, position);
+        },
+        applySignedInWhatsapp: function () {
+            const session = readCustomerSession();
+            if (!session || !session.whatsapp || this.phoneNumber) return;
+            const parts = splitWhatsapp(session.whatsapp);
+            this.countryCode = parts.countryCode;
+            this.phoneNumber = parts.phoneNumber;
+            this.checkoutProps.form.whatsapp_number = session.whatsapp;
         },
         buildWhatsAppNumber: function (selectedCode, phoneDigits) {
             const codes = ['994', '966', '971', '91', '92', '90', '86', '81', '44', '49', '39', '34', '33', '7', '1'];

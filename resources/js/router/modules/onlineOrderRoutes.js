@@ -3,6 +3,7 @@ import OnlineMenuComponent from "../../components/online/OnlineMenuComponent.vue
 import OnlineSearchItemComponent from "../../components/online/OnlineSearchItemComponent.vue";
 import OnlinePageComponent from "../../components/online/OnlinePageComponent.vue";
 import OnlineCheckoutComponent from "../../components/online/OnlineCheckoutComponent.vue";
+import CustomerAccountComponent from "../../components/online/CustomerAccountComponent.vue";
 import OnlineOrderDetailsComponent from "../../components/online/OnlineOrderDetailsComponent.vue";
 
 export default [
@@ -37,6 +38,15 @@ export default [
         path: "/online/page/:branchId/:pageSlug",
         component: OnlinePageComponent,
         name: "online.page",
+        meta: {
+            isTable: true,
+            auth: false,
+        },
+    },
+    {
+        path: "/online/account/:branchId",
+        component: CustomerAccountComponent,
+        name: "online.account",
         meta: {
             isTable: true,
             auth: false,

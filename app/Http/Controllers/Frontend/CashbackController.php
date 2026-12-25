@@ -11,9 +11,12 @@ use App\Support\WhatsAppNormalizer;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use App\Http\Controllers\Frontend\Concerns\ResolvesCustomerPromoIdentity;
 
 class CashbackController extends Controller
 {
+    use ResolvesCustomerPromoIdentity;
+
     /**
      * List active cashbacks for frontend
      */
@@ -62,14 +65,15 @@ class CashbackController extends Controller
     public function join(Request $request)
     {
         try {
+            $identity = $this->promoIdentity($request);
             $request->validate([
                 'cashback_id' => 'required|integer|exists:cashbacks,id',
-                'phone'       => 'required|string|max:32',
+                'phone'       => ($identity ? 'nullable' : 'required') . '|string|max:32',
                 'branch_id'   => 'required|integer|exists:branches,id',
                 'redeem_pin'  => 'nullable|string|regex:/^[0-9]{4}$/',
             ]);
 
-            $whatsapp = WhatsAppNormalizer::normalize($request->phone);
+            $whatsapp = $identity['whatsapp'] ?? WhatsAppNormalizer::normalize($request->phone);
             if ($whatsapp === '') {
                 return response()->json([
                     'status'  => false,
@@ -187,12 +191,13 @@ class CashbackController extends Controller
     public function progress(Request $request)
     {
         try {
+            $identity = $this->promoIdentity($request);
             $request->validate([
-                'phone'     => 'required|string|max:32',
+                'phone'     => ($identity ? 'nullable' : 'required') . '|string|max:32',
                 'branch_id' => 'required|integer|exists:branches,id',
             ]);
 
-            $whatsapp = WhatsAppNormalizer::normalize($request->phone);
+            $whatsapp = $identity['whatsapp'] ?? WhatsAppNormalizer::normalize($request->phone);
             if ($whatsapp === '') {
                 return response()->json([
                     'status'  => false,

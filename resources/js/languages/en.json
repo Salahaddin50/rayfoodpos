@@ -700,6 +700,8 @@
         "cashback_used": "Cashback used",
         "cashback_balance": "Cashback Balance",
         "redeem_pin": "Redeem PIN",
+        "repeat_pin": "Repeat PIN",
+        "customer_account": "Sign in or sign up",
         "cashback_activities": "Cashback Activities",
         "registrations": "Registrations",
         "total_registrations": "Total Registrations",
@@ -862,6 +864,9 @@
         "continue": "Continue",
         "submit": "Submit",
         "sign_up": "Sign Up",
+        "sign_in": "Sign In",
+        "sign_out": "Sign Out",
+        "continue_without_sign_in": "Continue without signing in",
         "reject": "Reject",
         "order": "Order",
         "pay_now": "Pay Now",
@@ -1049,6 +1054,10 @@
         "confirm_mark_completed": "Mark this campaign as completed? This will create a completion record.",
         "campaign_marked_completed": "Campaign marked as completed successfully",
         "confirm_set_default_language": "Set this language as default?",
-        "language_set_as_default": "Language set as default successfully"
+        "language_set_as_default": "Language set as default successfully",
+        "checkout_account_intro": "Sign in to join campaigns and cashback without entering your PIN. You can also continue without signing in.",
+        "signed_in_as": "Signed in as {phone}",
+        "pin_mismatch": "PIN and repeat PIN do not match.",
+        "branch_required": "Please select a branch first."
     }
 }

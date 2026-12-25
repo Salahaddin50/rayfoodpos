@@ -4,6 +4,7 @@ import appService from "../services/appService";
 import NotFoundComponent from "../components/frontend/otherPage/NotFoundComponent";
 import ExceptionComponent from "../components/frontend/otherPage/ExceptionComponent";
 import store from "../store";
+import { isCustomerSignedIn } from "../services/customerSession";
 import authRoutes from "./modules/authRoutes";
 import settingRoutes from "./modules/settingRoutes";
 import offerRoutes from "./modules/offerRoutes";
@@ -109,6 +110,29 @@ const router = createRouter({
 });
 
 router.beforeEach((to, from, next) => {
+    const checkoutNames = ["online.checkout", "table.checkout"];
+    const accountNames = ["online.account", "table.account"];
+    const signedIn = isCustomerSignedIn();
+
+    if (checkoutNames.includes(to.name) && !signedIn && String(to.query.guest || "") !== "1") {
+        if (to.name === "online.checkout") {
+            next({ name: "online.account", params: { branchId: to.params.branchId } });
+        } else {
+            next({ name: "table.account", params: { slug: to.params.slug } });
+        }
+        return;
+    }
+
+    if (accountNames.includes(to.name) && signedIn) {
+        if (to.name === "online.account") {
+            next({ name: "online.checkout", params: { branchId: to.params.branchId } });
+        } else {
+            next({ name: "table.checkout", params: { slug: to.params.slug } });
+        }
+        return;
+    }
+
+    // Customer sign-in never opens the admin panel. Staff routes still need the staff login.
     if (to.meta.auth === true) {
         if (!store.getters.authStatus) {
             next({ name: "auth.login" });

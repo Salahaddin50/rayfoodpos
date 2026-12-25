@@ -707,6 +707,18 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
     // Redeem PIN: protects spending cashback / campaign rewards by phone number.
     Route::post('/redeem-pin/set', [\App\Http\Controllers\Frontend\RedeemPinController::class, 'set'])
         ->middleware('throttle:10,1');
+
+    // Customer sign-in is separate from staff Sanctum login.
+    Route::prefix('customer')->name('customer.')->group(function () {
+        Route::post('/signup', [\App\Http\Controllers\Frontend\CustomerAuthController::class, 'signup'])
+            ->middleware('throttle:10,1,customer-signup');
+        Route::post('/signin', [\App\Http\Controllers\Frontend\CustomerAuthController::class, 'signin'])
+            ->middleware('throttle:10,1,customer-signin');
+        Route::get('/me', [\App\Http\Controllers\Frontend\CustomerAuthController::class, 'me'])
+            ->middleware('throttle:30,1,customer-me');
+        Route::post('/logout', [\App\Http\Controllers\Frontend\CustomerAuthController::class, 'logout'])
+            ->middleware('throttle:10,1,customer-logout');
+    });
 });
 
 Route::prefix('table')->name('table.')->middleware(['installed', 'apiKey', 'localization'])->group(function () {

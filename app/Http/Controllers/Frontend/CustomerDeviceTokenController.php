@@ -23,18 +23,32 @@ class CustomerDeviceTokenController extends Controller
             ]);
 
             $token = trim((string) $request->input('token'));
-            $whatsapp = $request->filled('whatsapp')
+            $session = app(\App\Services\CustomerSessionService::class)->fromRequest($request);
+            $whatsapp = $session['whatsapp'] ?? ($request->filled('whatsapp')
                 ? WhatsAppNormalizer::normalize($request->input('whatsapp'))
-                : null;
+                : null);
+            $branchId = $request->input('branch_id') ?: ($session['branch_id'] ?? null);
+            $onlineUserId = null;
+            if ($session) {
+                $onlineUserId = (int) $session['online_user']->id;
+                if ($branchId && (int) $branchId !== (int) $session['branch_id']) {
+                    $branchUser = \App\Models\OnlineUser::withoutGlobalScopes()
+                        ->where('branch_id', $branchId)
+                        ->where('whatsapp', $session['whatsapp'])
+                        ->first();
+                    $onlineUserId = $branchUser ? (int) $branchUser->id : $onlineUserId;
+                }
+            }
 
             $record = CustomerDeviceToken::updateOrCreate(
                 ['token' => $token],
                 [
-                    'branch_id'    => $request->input('branch_id'),
-                    'whatsapp'     => $whatsapp ?: null,
-                    'platform'     => $request->input('platform'),
-                    'user_agent'   => substr((string) $request->userAgent(), 0, 512),
-                    'last_seen_at' => now(),
+                    'branch_id'      => $branchId,
+                    'whatsapp'       => $whatsapp ?: null,
+                    'online_user_id' => $onlineUserId,
+                    'platform'       => $request->input('platform'),
+                    'user_agent'     => substr((string) $request->userAgent(), 0, 512),
+                    'last_seen_at'   => now(),
                 ]
             );
 

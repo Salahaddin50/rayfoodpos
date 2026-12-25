@@ -683,6 +683,8 @@
         "cashback_used": "Использованный кэшбэк",
         "cashback_balance": "Баланс кэшбэка",
         "redeem_pin": "PIN для списания",
+        "repeat_pin": "Повторите PIN",
+        "customer_account": "Войти или зарегистрироваться",
         "cashback_activities": "Активность кэшбэка",
         "registrations": "Регистрации",
         "total_registrations": "Всего регистраций",
@@ -845,6 +847,9 @@
         "manage": "Управлять",
         "mark_completed": "Отметить как Завершенную",
         "sign_up": "Зарегистрироваться",
+        "sign_in": "Войти",
+        "sign_out": "Выйти",
+        "continue_without_sign_in": "Продолжить без входа",
         "reject": "Отклонить",
         "order": "Заказ",
         "pay_now": "Оплатить сейчас",
@@ -1028,6 +1033,10 @@
         "confirm_mark_completed": "Отметить эту кампанию как завершенную? Это создаст запись о завершении.",
         "campaign_marked_completed": "Кампания успешно отмечена как завершенная",
         "confirm_set_default_language": "Установить этот язык по умолчанию?",
-        "language_set_as_default": "Язык успешно установлен по умолчанию"
+        "language_set_as_default": "Язык успешно установлен по умолчанию",
+        "checkout_account_intro": "Войдите, чтобы присоединяться к кампаниям и кэшбэку без ввода PIN. Можно также продолжить без входа.",
+        "signed_in_as": "Вы вошли как {phone}",
+        "pin_mismatch": "PIN и повтор PIN не совпадают.",
+        "branch_required": "Сначала выберите филиал."
     }
 }

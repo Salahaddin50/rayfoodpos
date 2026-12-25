@@ -30,6 +30,10 @@
                             </ul>
                         </div>
 
+                        <button v-if="customerSignedIn" type="button" @click.prevent="signOutCustomer"
+                            class="flex items-center justify-center w-fit rounded-3xl text-xs font-medium h-8 px-2.5 border border-gray-200 text-heading bg-white">
+                            {{ $t('button.sign_out') }}
+                        </button>
                         <button @click.prevent="openCanvas('cart')" type="button"
                             class="webcart flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-2.5 transition text-white bg-primary hover:bg-primary-dark">
                             <i class="fa-solid fa-bag-shopping text-sm"></i>
@@ -169,6 +173,10 @@
                     </ul>
                 </div>
 
+                <button v-if="customerSignedIn" type="button" @click.prevent="signOutCustomer"
+                    class="hidden lg:flex items-center justify-center w-fit rounded-3xl text-sm font-medium h-8 px-3 border border-gray-200 text-heading bg-white">
+                    {{ $t('button.sign_out') }}
+                </button>
                 <button @click.prevent="openCanvas('cart')"
                     class="webcart hidden lg:flex items-center justify-center gap-1.5 w-fit rounded-3xl capitalize text-sm font-medium h-8 px-3 transition text-white bg-primary hover:bg-primary-dark">
                     <i class="fa-solid fa-bag-shopping text-sm"></i>
@@ -227,6 +235,8 @@
 <script>
 import statusEnum from "../../../enums/modules/statusEnum";
 import appService from "../../../services/appService";
+import axios from "axios";
+import { clearCustomerSession, isCustomerSignedIn } from "../../../services/customerSession";
 import LoadingComponent from "../../frontend/components/LoadingComponent";
 import activityEnum from "../../../enums/modules/activityEnum";
 
@@ -240,6 +250,7 @@ export default {
             },
             searchItem: "",
             branchModalOpen: false,
+            customerSignedIn: false,
             enums: {
                 activityEnum: activityEnum,
             },
@@ -293,7 +304,8 @@ export default {
             return this.$route.name && this.$route.name.startsWith('online.');
         },
         isCheckout: function () {
-            return this.$route.name === 'online.checkout' || this.$route.name === 'table.checkout';
+            return this.$route.name === 'online.checkout' || this.$route.name === 'table.checkout'
+                || this.$route.name === 'online.account' || this.$route.name === 'table.account';
         },
         homeRoute: function () {
             if (this.isOnlineOrder) {
@@ -310,6 +322,8 @@ export default {
         }
     },
     mounted() {
+        this.refreshCustomerSession();
+        window.addEventListener('customer-session-changed', this.refreshCustomerSession);
         if (this.isOnlineOrder && (!this.branches || this.branches.length === 0)) {
             this.$store.dispatch('frontendBranch/lists', this.branchProps.search).catch(() => {});
         }
@@ -390,7 +404,19 @@ export default {
             }
         }).catch(() => {});
     },
+    beforeUnmount() {
+        window.removeEventListener('customer-session-changed', this.refreshCustomerSession);
+    },
     methods: {
+        refreshCustomerSession: function () {
+            this.customerSignedIn = isCustomerSignedIn();
+        },
+        signOutCustomer: function () {
+            axios.post('frontend/customer/logout').catch(() => {});
+            clearCustomerSession();
+            this.customerSignedIn = false;
+            window.dispatchEvent(new Event('customer-session-changed'));
+        },
         changeLanguage: function (id, code) {
             this.defaultLanguage = id;
             this.$store.dispatch("globalState/set", { language_id: id, language_code: code }).then(res => {

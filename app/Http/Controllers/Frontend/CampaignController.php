@@ -13,9 +13,12 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use App\Enums\OrderStatus;
+use App\Http\Controllers\Frontend\Concerns\ResolvesCustomerPromoIdentity;
 
 class CampaignController extends Controller
 {
+    use ResolvesCustomerPromoIdentity;
+
     /**
      * List active campaigns for frontend
      * Filters out completed campaigns if phone number is provided
@@ -24,7 +27,8 @@ class CampaignController extends Controller
     {
         try {
             $branchId = $request->input('branch_id');
-            $phone = $request->input('phone');
+            $identity = $this->promoIdentity($request, false);
+            $phone = $identity['whatsapp'] ?? $request->input('phone');
             
             // Hide campaigns this customer already finished or already claimed.
             $completedCampaignIds = [];
@@ -109,9 +113,10 @@ class CampaignController extends Controller
                 'branch_id' => $request->branch_id,
             ]);
             
+            $identity = $this->promoIdentity($request);
             $validated = $request->validate([
                 'campaign_id' => 'required|integer|exists:campaigns,id',
-                'phone'       => 'required|string|max:32',
+                'phone'       => ($identity ? 'nullable' : 'required') . '|string|max:32',
                 'branch_id'   => 'required|integer|exists:branches,id',
                 'redeem_pin'  => 'nullable|string|regex:/^[0-9]{4}$/',
             ], [
@@ -171,7 +176,7 @@ class CampaignController extends Controller
                 ], 422);
             }
 
-            $whatsapp = WhatsAppNormalizer::normalize($request->phone);
+            $whatsapp = $identity['whatsapp'] ?? WhatsAppNormalizer::normalize($request->phone);
             if ($whatsapp === '') {
                 return response()->json([
                     'status'  => false,
@@ -294,12 +299,13 @@ class CampaignController extends Controller
                 'all' => $request->all()
             ]);
 
+            $identity = $this->promoIdentity($request);
             $request->validate([
-                'phone'     => 'required|string|max:32',
+                'phone'     => ($identity ? 'nullable' : 'required') . '|string|max:32',
                 'branch_id' => 'required|exists:branches,id',
             ]);
 
-            $whatsapp = WhatsAppNormalizer::normalize($request->phone);
+            $whatsapp = $identity['whatsapp'] ?? WhatsAppNormalizer::normalize($request->phone);
             \Log::info('Normalized WhatsApp', ['original' => $request->phone, 'normalized' => $whatsapp]);
             
             if ($whatsapp === '') {

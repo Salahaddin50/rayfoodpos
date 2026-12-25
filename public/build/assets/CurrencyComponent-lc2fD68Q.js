@@ -1,1 +1,0 @@
-import{_ as o,r as n,q as r,o as t}from"./app-B55ux-vq.js";const c={name:"CurrencyComponent"};function s(a,p,_,m,u,f){const e=n("router-view");return t(),r(e)}const C=o(c,[["render",s]]);export{C as default};

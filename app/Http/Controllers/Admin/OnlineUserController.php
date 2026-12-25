@@ -694,6 +694,7 @@ class OnlineUserController extends Controller implements HasMiddleware
         try {
             $onlineUser->update(['redeem_pin_hash' => null]);
             $this->onlineUserService->clearRedeemPinLock($onlineUser->whatsapp, (int) $onlineUser->branch_id);
+            app(\App\Services\CustomerSessionService::class)->revokeForWhatsapp($onlineUser->whatsapp);
 
             return response([
                 'status'  => true,

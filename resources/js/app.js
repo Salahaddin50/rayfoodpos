@@ -15,6 +15,7 @@ import VueSimpleAlert from "vue3-simple-alert";
 import VueNextSelect from 'vue-next-select';
 import 'vue-next-select/dist/index.css';
 import ENV from './config/env';
+import { customerSessionToken } from './services/customerSession';
 import 'sweetalert2/dist/sweetalert2.min.css';
 
 // PWA install prompt handling (Android/Chrome)
@@ -83,6 +84,13 @@ axios.interceptors.request.use(
 
         if (language) {
             config.headers['x-localization'] = language;
+        }
+
+        const customerToken = customerSessionToken();
+        if (customerToken) {
+            config.headers['X-Customer-Session'] = customerToken;
+        } else {
+            delete config.headers['X-Customer-Session'];
         }
 
         return config;

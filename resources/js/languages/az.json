@@ -689,6 +689,8 @@
         "cashback_used": "İstifadə olunan keşbek",
         "cashback_balance": "Keşbek Balansı",
         "redeem_pin": "İstifadə PIN-i",
+        "repeat_pin": "PIN-i təkrarlayın",
+        "customer_account": "Daxil olun və ya qeydiyyatdan keçin",
         "cashback_activities": "Keşbek Fəaliyyətləri",
         "registrations": "Qeydiyyatlar",
         "total_registrations": "Ümumi qeydiyyatlar",
@@ -852,6 +854,9 @@
         "continue": "Davam et",
         "submit": "Təqdim et",
         "sign_up": "Qeydiyyat",
+        "sign_in": "Daxil ol",
+        "sign_out": "Çıxış",
+        "continue_without_sign_in": "Daxil olmadan davam et",
         "reject": "Rədd et",
         "order": "Sifariş",
         "pay_now": "İndi Ödə",
@@ -1035,6 +1040,10 @@
         "confirm_mark_completed": "Bu kampaniyanı tamamlandı olaraq işarələmək istəyirsiniz? Bu, tamamlanma qeydi yaradacaq.",
         "campaign_marked_completed": "Kampaniya uğurla tamamlandı olaraq işarələndi",
         "confirm_set_default_language": "Bu dili varsayılan olaraq təyin etmək istəyirsiniz?",
-        "language_set_as_default": "Dil uğurla varsayılan olaraq təyin edildi"
+        "language_set_as_default": "Dil uğurla varsayılan olaraq təyin edildi",
+        "checkout_account_intro": "Kampaniya və keşbekə PIN daxil etmədən qoşulmaq üçün daxil olun. Daxil olmadan da davam edə bilərsiniz.",
+        "signed_in_as": "{phone} nömrəsi ilə daxil olmusunuz",
+        "pin_mismatch": "PIN və təkrar PIN uyğun gəlmir.",
+        "branch_required": "Əvvəlcə filial seçin."
     }
 }

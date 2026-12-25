@@ -18,7 +18,11 @@ class CampaignRateLimiter
     public function handle(Request $request, Closure $next, string $action = 'join')
     {
         $phone = $request->input('phone');
-        
+        if (!$phone) {
+            $session = app(\App\Services\CustomerSessionService::class)->fromRequest($request);
+            $phone = $session['whatsapp'] ?? null;
+        }
+
         if (!$phone) {
             return response()->json([
                 'status' => false,

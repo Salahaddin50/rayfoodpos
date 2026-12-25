@@ -277,8 +277,12 @@
                     {{ $t('button.join_campaign') }}
                 </h3>
 
+                <p v-if="customerSignedIn" class="text-center text-sm text-heading mb-4">
+                    {{ $t('message.signed_in_as', { phone: customerWhatsapp }) }}
+                </p>
+
                 <!-- Phone Number Form -->
-                <div>
+                <div v-if="!customerSignedIn">
                     <form @submit.prevent="checkUserCampaign" class="space-y-4 mb-6">
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-700">{{ $t('label.whatsapp_number') }}</label>
@@ -304,7 +308,7 @@
                 </div>
 
                 <!-- Redeem PIN (protects spending credits) -->
-                <div v-if="hasSearchedCampaign" class="mb-6 p-3 rounded-lg border border-amber-200 bg-amber-50">
+                <div v-if="hasSearchedCampaign && !customerSignedIn" class="mb-6 p-3 rounded-lg border border-amber-200 bg-amber-50">
                     <p v-if="campaignPinSet" class="text-xs font-medium text-amber-900">🔒 {{ $t('message.redeem_pin_protected') }}</p>
                     <template v-else>
                         <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
@@ -628,7 +632,11 @@
                     {{ $t('button.join_cashback') }}
                 </h3>
 
-                <div>
+                <p v-if="customerSignedIn" class="text-center text-sm text-heading mb-4">
+                    {{ $t('message.signed_in_as', { phone: customerWhatsapp }) }}
+                </p>
+
+                <div v-if="!customerSignedIn">
                     <form @submit.prevent="checkUserCashback" class="space-y-4 mb-6">
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-700">{{ $t('label.whatsapp_number') }}</label>
@@ -654,7 +662,7 @@
                 </div>
 
                 <!-- Redeem PIN (protects spending credits) -->
-                <div v-if="hasSearchedCashback" class="mb-6 p-3 rounded-lg border border-amber-200 bg-amber-50">
+                <div v-if="hasSearchedCashback && !customerSignedIn" class="mb-6 p-3 rounded-lg border border-amber-200 bg-amber-50">
                     <p v-if="cashbackPinSet" class="text-xs font-medium text-amber-900">🔒 {{ $t('message.redeem_pin_protected') }}</p>
                     <template v-else>
                         <label class="text-sm font-medium text-gray-700 block mb-2">{{ $t('label.redeem_pin') }}</label>
@@ -908,6 +916,7 @@ import statusEnum from "../../../enums/modules/statusEnum";
 import orderStatusEnum from "../../../enums/modules/orderStatusEnum";
 import menuSectionEnum from "../../../enums/modules/menuSectionEnum";
 import LoadingComponent from "../../frontend/components/LoadingComponent";
+import { readCustomerSession, splitWhatsapp } from "../../../services/customerSession";
 
 export default {
     name: "TableFooterComponent",
@@ -961,6 +970,8 @@ export default {
             expandedCampaignId: null, // Campaign card info toggle
             campaignHistory: [],
             campaignHistorySearch: '',
+            customerSignedIn: false,
+            customerWhatsapp: '',
             // Cashback data
             cashbacks: [],
             cashbackForm: {
@@ -1046,6 +1057,10 @@ export default {
         },
         onlineBranchId: function () {
             return this.$store.getters['tableCart/onlineBranchId'];
+        },
+        tableBranchId: function () {
+            const table = this.$store.getters['tableCart/table'];
+            return table && table.branch_id ? Number(table.branch_id) : null;
         },
         branches: function () {
             return this.$store.getters['frontendBranch/lists'];
@@ -1367,12 +1382,12 @@ export default {
 
                 let whatsapp = null;
                 try {
-                    whatsapp = localStorage.getItem('online-whatsapp') || null;
+                    whatsapp = readCustomerSession()?.whatsapp || localStorage.getItem('online-whatsapp') || null;
                 } catch (e) { /* ignore */ }
 
                 await axios.post('frontend/customer-device-token', {
                     token,
-                    branch_id: this.onlineBranchId || null,
+                    branch_id: this.promoBranchId() || this.onlineBranchId || null,
                     whatsapp,
                     platform: this.isIOSDevice() ? 'ios-pwa' : (this.isAndroidDevice() ? 'android-pwa' : 'web-pwa'),
                 });
@@ -1724,7 +1739,13 @@ export default {
             this.hasSearchedCampaign = false;
             this.campaignHistory = [];
             this.campaignHistorySearch = '';
-            this.loadCampaigns();
+            this.refreshCustomerSession();
+            if (this.fillSignedInPromoForm('campaign')) {
+                this.loadCampaigns(this.customerWhatsapp, this.promoBranchId());
+                this.checkUserCampaign();
+            } else {
+                this.loadCampaigns();
+            }
             
             const modalTarget = this.$refs.campaignModal;
             if (modalTarget) {
@@ -1994,8 +2015,29 @@ export default {
             return Number(
                 this.onlineBranchId
                 || this.$route.params.branchId
+                || this.tableBranchId
                 || (this.branches && this.branches.length > 0 ? this.branches[0].id : null)
             );
+        },
+        refreshCustomerSession: function () {
+            const session = readCustomerSession();
+            this.customerSignedIn = !!session;
+            this.customerWhatsapp = session?.whatsapp || '';
+        },
+        onCustomerSessionChanged: function () {
+            this.refreshCustomerSession();
+            this.customerPushRegistered = false;
+            this.$nextTick(() => this.registerCustomerPushIfReady(false));
+        },
+        fillSignedInPromoForm: function (kind) {
+            const session = readCustomerSession();
+            if (!session || !session.whatsapp) return false;
+            const parts = splitWhatsapp(session.whatsapp);
+            const form = kind === 'campaign' ? this.campaignForm : this.cashbackForm;
+            form.prefix = parts.countryCode;
+            form.number = parts.phoneNumber;
+            form.pin = '';
+            return true;
         },
         setPromoPin: function (kind) {
             const isCampaign = kind === 'campaign';
@@ -2053,7 +2095,13 @@ export default {
             this.expandedCashbackId = null;
             this.cashbackHistory = [];
             this.cashbackHistorySearch = '';
-            this.loadCashbacks();
+            this.refreshCustomerSession();
+            if (this.fillSignedInPromoForm('cashback')) {
+                this.loadCashbacks();
+                this.checkUserCashback();
+            } else {
+                this.loadCashbacks();
+            }
 
             const modalTarget = this.$refs.cashbackModal;
             if (modalTarget) {
@@ -2276,6 +2324,8 @@ export default {
         }
     },
     mounted() {
+        this.refreshCustomerSession();
+        window.addEventListener('customer-session-changed', this.onCustomerSessionChanged);
         this.loading.isActive = true;
         this.$store.dispatch("frontendPage/lists", {
             paginate: 0,
@@ -2376,6 +2426,7 @@ export default {
             document.removeEventListener('visibilitychange', this._onPromoVisibility);
             window.removeEventListener('focus', this._onPromoVisibility);
         }
+        window.removeEventListener('customer-session-changed', this.onCustomerSessionChanged);
     }
 }
 </script>
