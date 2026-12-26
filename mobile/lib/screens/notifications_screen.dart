@@ -86,8 +86,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         )
                       else if (error != null)
                         Text(error!, style: const TextStyle(color: paragraph))
-                      else if (!state.signedIn)
-                        Text(t('notifications_sign_in'), style: const TextStyle(color: paragraph))
                       else if (state.notifications.isEmpty)
                         Text(t('no_notifications'), style: const TextStyle(color: paragraph))
                       else

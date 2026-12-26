@@ -5,6 +5,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../api/api_client.dart';
 import '../models/cart_line.dart';
 import '../state/app_state.dart';
+import '../push/customer_push.dart';
+import '../utils/order_whatsapp.dart';
+import '../widgets/order_status_panel.dart';
 import '../widgets/site_chrome.dart';
 import 'promo_screens.dart';
 
@@ -56,10 +59,9 @@ class _HomeScreenState extends State<HomeScreen> {
               SiteHeader(
                 state: state,
                 showBack: false,
+                showLanguage: true,
+                showMenuTools: false,
                 onCart: () => openCart(context, state),
-                onCashback: () => openCashback(context, state),
-                onCampaign: () => openCampaign(context, state),
-                onFollow: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TrackScreen(state: state))),
               ),
               Expanded(
                 child: ListView(
@@ -93,13 +95,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: t('track'),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TrackScreen(state: state))),
                     ),
-                    if (!state.signedIn) ...[
-                      const SizedBox(height: 10),
-                      _OutlineAction(
-                        title: t('sign_in'),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen(state: state, checkoutGate: false))),
-                      ),
-                    ],
+                    const SizedBox(height: 10),
+                    _OutlineAction(
+                      title: state.signedIn ? t('sign_out') : t('sign_in'),
+                      icon: state.signedIn ? Icons.logout : Icons.login,
+                      onTap: () {
+                        if (state.signedIn) {
+                          state.signOut();
+                        } else {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen(state: state, checkoutGate: false)));
+                        }
+                      },
+                    ),
                     if (state.pushNeedsEnable) ...[
                       const SizedBox(height: 10),
                       _OutlineAction(
@@ -126,10 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _OutlineAction extends StatelessWidget {
-  const _OutlineAction({required this.title, required this.onTap});
+  const _OutlineAction({required this.title, required this.onTap, this.icon});
 
   final String title;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +149,17 @@ class _OutlineAction extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         padding: const EdgeInsets.symmetric(vertical: 14),
       ),
-      child: Text(title),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: heading),
+            const SizedBox(width: 8),
+          ],
+          Text(title),
+        ],
+      ),
     );
   }
 }
@@ -587,6 +605,7 @@ Future<void> showItemSheet(BuildContext context, AppState state, int itemId) asy
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (context) => ItemSheet(state: state, itemId: itemId),
@@ -675,12 +694,49 @@ class _ItemSheetState extends State<ItemSheet> {
     return price + variationTotal + extraTotal;
   }
 
+  void _addToCart(Map<String, dynamic> details) {
+    var variationTotal = 0.0;
+    for (final attribute in _attributes(details)) {
+      final selected = variationIds['${attribute['id']}'];
+      for (final variation in _variationsFor(details, attribute['id'])) {
+        if (asInt(variation['id']) == selected) variationTotal += asDouble(variation['convert_price']);
+      }
+    }
+    var extraTotal = 0.0;
+    if (details['extras'] is List) {
+      for (final extra in (details['extras'] as List).whereType<Map>()) {
+        if (extraIds.contains(asInt(extra['id']))) extraTotal += asDouble(extra['convert_price']);
+      }
+    }
+    final offers = details['offer'];
+    var price = asDouble(details['convert_price']);
+    if (offers is List && offers.isNotEmpty && offers.first is Map) {
+      price = asDouble((offers.first as Map)['convert_price']);
+    }
+    widget.state.addLine(CartLine(
+      itemId: widget.itemId,
+      name: details['name']?.toString() ?? '',
+      image: details['thumb']?.toString() ?? '',
+      quantity: quantity,
+      convertPrice: price,
+      variationIds: Map<String, int>.from(variationIds),
+      variationNames: Map<String, String>.from(variationNames),
+      extraIds: [...extraIds],
+      extraNames: [...extraNames],
+      variationTotal: variationTotal,
+      extraTotal: extraTotal,
+      instruction: note.text.trim(),
+    ));
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.state.strings.t;
     final details = item;
+    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: keyboardInset),
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.86,
         child: details == null
@@ -697,18 +753,21 @@ class _ItemSheetState extends State<ItemSheet> {
                   Expanded(child: Center(child: error == null ? const CircularProgressIndicator(color: brand) : Text(error!))),
                 ],
               )
-            : ListView(
-                padding: const EdgeInsets.all(16),
+            : Column(
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      tooltip: t('back'),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: heading),
-                    ),
-                  ),
-                  Row(
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: IconButton(
+                            tooltip: t('back'),
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.arrow_back, color: heading),
+                          ),
+                        ),
+                        Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SiteImage(url: details['thumb']?.toString(), width: 72, height: 72),
@@ -788,49 +847,48 @@ class _ItemSheetState extends State<ItemSheet> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  TextField(controller: note, decoration: siteField(t('note'))),
-                  const SizedBox(height: 12),
-                  Text(widget.state.money(unitPrice * quantity), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: heading)),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: brand, minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
-                    onPressed: () {
-                      var variationTotal = 0.0;
-                      for (final attribute in _attributes(details)) {
-                        final selected = variationIds['${attribute['id']}'];
-                        for (final variation in _variationsFor(details, attribute['id'])) {
-                          if (asInt(variation['id']) == selected) variationTotal += asDouble(variation['convert_price']);
-                        }
-                      }
-                      var extraTotal = 0.0;
-                      if (details['extras'] is List) {
-                        for (final extra in (details['extras'] as List).whereType<Map>()) {
-                          if (extraIds.contains(asInt(extra['id']))) extraTotal += asDouble(extra['convert_price']);
-                        }
-                      }
-                      final offers = details['offer'];
-                      var price = asDouble(details['convert_price']);
-                      if (offers is List && offers.isNotEmpty && offers.first is Map) {
-                        price = asDouble((offers.first as Map)['convert_price']);
-                      }
-                      widget.state.addLine(CartLine(
-                        itemId: widget.itemId,
-                        name: details['name']?.toString() ?? '',
-                        image: details['thumb']?.toString() ?? '',
-                        quantity: quantity,
-                        convertPrice: price,
-                        variationIds: Map<String, int>.from(variationIds),
-                        variationNames: Map<String, String>.from(variationNames),
-                        extraIds: [...extraIds],
-                        extraNames: [...extraNames],
-                        variationTotal: variationTotal,
-                        extraTotal: extraTotal,
-                        instruction: note.text.trim(),
-                      ));
-                      Navigator.pop(context);
-                    },
-                    child: Text(t('add')),
+                        const SizedBox(height: 12),
+                        TextField(controller: note, decoration: siteField(t('note'))),
+                      ],
+                    ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border(top: BorderSide(color: line)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 12,
+                            offset: const Offset(0, -4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            widget.state.money(unitPrice * quantity),
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: heading),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: brand,
+                                minimumSize: const Size.fromHeight(48),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                              ),
+                              onPressed: () => _addToCart(details),
+                              child: Text(t('add')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1609,36 +1667,97 @@ class _OrderScreenState extends State<OrderScreen> {
   Map<String, dynamic>? order;
   String? error;
   bool loading = true;
+  int? _previousStatus;
+  int? _previousDriverId;
+
+  static const _finishedStatuses = {13, 16, 19, 22};
 
   @override
   void initState() {
     super.initState();
-    _load();
-    Future<void>.delayed(const Duration(seconds: 8), _poll);
+    _load(initial: true);
+    Future<void>.delayed(const Duration(seconds: 30), _poll);
   }
 
   Future<void> _poll() async {
     while (mounted) {
-      await Future<void>.delayed(const Duration(seconds: 8));
+      await Future<void>.delayed(const Duration(seconds: 30));
       if (!mounted) return;
       final status = asInt(order?['status']);
-      if ({13, 16, 19, 22}.contains(status)) return;
+      if (_finishedStatuses.contains(status)) return;
       await _load();
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool initial = false}) async {
     setState(() {
       loading = order == null;
       error = null;
     });
     try {
-      order = await widget.state.orderShow(widget.orderId);
+      final next = await widget.state.orderShow(widget.orderId);
+      if (!initial) {
+        _onOrderUpdated(next);
+      } else {
+        _previousStatus = asInt(next['status']);
+        final driver = asInt(next['driver_id']);
+        _previousDriverId = driver > 0 ? driver : null;
+      }
+      order = next;
     } catch (e) {
       error = e.toString();
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  void _onOrderUpdated(Map<String, dynamic> next) {
+    final t = widget.state.strings.t;
+    final status = asInt(next['status']);
+    final driverId = asInt(next['driver_id']);
+    final serial = next['order_serial_no']?.toString() ?? '${next['id']}';
+
+    if (_previousStatus != null && status == 8 && _previousStatus != 8) {
+      CustomerPush.instance.notifyOrderUpdate(
+        title: t('order_ready_notification_title'),
+        body: t('order_ready_notification_body').replaceAll('{order}', serial),
+      );
+    }
+
+    if (driverId > 0 && (_previousDriverId == null || _previousDriverId == 0)) {
+      CustomerPush.instance.notifyOrderUpdate(
+        title: t('driver_assigned_notification_title'),
+        body: t('driver_assigned_notification_body').replaceAll('{order}', serial),
+      );
+    }
+
+    _previousStatus = status;
+    _previousDriverId = driverId > 0 ? driverId : _previousDriverId;
+  }
+
+  void _openRestaurantWhatsApp(Map<String, dynamic> data) {
+    final t = widget.state.strings.t;
+    final branch = asMap(data['branch']);
+    final items = orderItemRows(data['order_items']);
+    final link = restaurantWhatsAppUrl(
+      branchPhone: branch['phone']?.toString() ?? '',
+      orderSerial: data['order_serial_no']?.toString() ?? '',
+      branchName: branch['name']?.toString() ?? '',
+      messageIntro: t('whatsapp_order_intro'),
+      items: items,
+      totalLabel: t('total'),
+      totalFormatted: data['total_currency_price']?.toString() ?? widget.state.money(asDouble(data['total'])),
+      locationUrl: data['location_url']?.toString(),
+      deliveryLocationLabel: t('delivery_location'),
+    );
+    if (link == null) return;
+    openExternal(link);
+  }
+
+  void _openDriverWhatsApp(Map<String, dynamic> data) {
+    final link = driverWhatsAppUrl(data['driver_whatsapp']?.toString());
+    if (link == null) return;
+    openExternal(link);
   }
 
   @override
@@ -1669,38 +1788,136 @@ class _OrderScreenState extends State<OrderScreen> {
                   )
                 : RefreshIndicator(
                     color: brand,
-                    onRefresh: _load,
+                    onRefresh: () => _load(),
                     child: ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        Text(t('order_placed'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: brand)),
-                        const SizedBox(height: 8),
-                        Text('#${data['order_serial_no'] ?? data['id']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: heading)),
-                        if ((data['order_datetime'] ?? '').toString().isNotEmpty)
-                          Text(data['order_datetime'].toString(), style: const TextStyle(color: paragraph)),
-                        const SizedBox(height: 12),
-                        Text('${t('status')}: ${data['status_name'] ?? _statusLabel(t, asInt(data['status']))}', style: const TextStyle(fontWeight: FontWeight.w600, color: heading)),
-                        const SizedBox(height: 16),
-                        _OrderStatusSteps(status: asInt(data['status']), t: t),
-                        const SizedBox(height: 16),
-                        Text('${t('total')}: ${data['total_currency_price'] ?? widget.state.money(asDouble(data['total']))}', style: const TextStyle(fontWeight: FontWeight.w600, color: heading)),
-                        if ((data['whatsapp_number'] ?? '').toString().isNotEmpty)
-                          Text('${t('whatsapp')}: ${data['whatsapp_number']}', style: const TextStyle(color: paragraph)),
-                        const SizedBox(height: 16),
-                        Text(t('order_details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: heading)),
-                        for (final item in items)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: SiteImage(url: item['item_image']?.toString(), width: 48, height: 48),
-                            title: Text(item['item_name']?.toString() ?? '', style: const TextStyle(color: heading)),
-                            subtitle: Text(item['total_currency_price']?.toString() ?? ''),
-                            trailing: Text('${item['quantity'] ?? ''}'),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12)],
                           ),
-                        const SizedBox(height: 8),
-                        FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: brand, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
-                          onPressed: loading ? null : _load,
-                          child: Text(t('refresh_status')),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              RichText(
+                                text: TextSpan(
+                                  style: const TextStyle(fontSize: 14, color: heading),
+                                  children: [
+                                    TextSpan(text: '${t('order_id')}: '),
+                                    TextSpan(
+                                      text: '#${data['order_serial_no'] ?? data['id']}',
+                                      style: const TextStyle(color: brand, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if ((data['order_datetime'] ?? '').toString().isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(data['order_datetime'].toString(), style: const TextStyle(fontSize: 12, color: paragraph)),
+                                ),
+                              if ((data['whatsapp_number'] ?? '').toString().isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text('${t('whatsapp')}: ${data['whatsapp_number']}', style: const TextStyle(fontSize: 13, color: heading)),
+                              ],
+                              const SizedBox(height: 16),
+                              OrderStatusPanel(
+                                order: data,
+                                setting: widget.state.setting,
+                                t: t,
+                              ),
+                              OrderDriverCard(
+                                order: data,
+                                t: t,
+                                onDriverWhatsApp: () => _openDriverWhatsApp(data),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  onPressed: loading ? null : () => _load(),
+                                  icon: const Icon(Icons.refresh, size: 18, color: brand),
+                                  label: Text(t('refresh_status'), style: const TextStyle(color: brand)),
+                                ),
+                              ),
+                              OrderBranchActions(
+                                branch: asMap(data['branch']),
+                                t: t,
+                                showActions: !_finishedStatuses.contains(asInt(data['status'])),
+                                onRestaurantWhatsApp: () => _openRestaurantWhatsApp(data),
+                              ),
+                              if ((data['reason'] ?? '').toString().isNotEmpty && asInt(data['status']) == 19) ...[
+                                const SizedBox(height: 12),
+                                Text('${t('status')}: ${data['reason']}', style: const TextStyle(fontSize: 13, color: heading)),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12)],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(t('order_details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: heading)),
+                              const SizedBox(height: 8),
+                              for (final item in items)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          SiteImage(url: item['item_image']?.toString(), width: 56, height: 56, radius: 8),
+                                          Positioned(
+                                            top: -6,
+                                            left: -6,
+                                            child: Container(
+                                              width: 22,
+                                              height: 22,
+                                              alignment: Alignment.center,
+                                              decoration: const BoxDecoration(color: heading, shape: BoxShape.circle),
+                                              child: Text('${item['quantity'] ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(item['item_name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w500, color: heading)),
+                                            Text(item['total_currency_price']?.toString() ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: heading)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              const Divider(height: 24, color: line),
+                              Row(
+                                children: [
+                                  Text(t('total'), style: const TextStyle(fontWeight: FontWeight.w600, color: heading)),
+                                  const Spacer(),
+                                  Text(
+                                    data['total_currency_price']?.toString() ?? widget.state.money(asDouble(data['total'])),
+                                    style: const TextStyle(fontWeight: FontWeight.w700, color: heading),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -1711,70 +1928,4 @@ class _OrderScreenState extends State<OrderScreen> {
     );
   }
 
-  String _statusLabel(String Function(String) t, int status) {
-    switch (status) {
-      case 1:
-        return t('status_pending');
-      case 4:
-        return t('status_accept');
-      case 7:
-        return t('status_preparing');
-      case 8:
-        return t('status_prepared');
-      case 10:
-        return t('status_out_for_delivery');
-      case 13:
-        return t('status_delivered');
-      case 16:
-        return t('status_canceled');
-      case 19:
-        return t('status_rejected');
-      case 22:
-        return t('status_returned');
-      default:
-        return '$status';
-    }
-  }
-}
-
-class _OrderStatusSteps extends StatelessWidget {
-  const _OrderStatusSteps({required this.status, required this.t});
-
-  final int status;
-  final String Function(String) t;
-
-  @override
-  Widget build(BuildContext context) {
-    const steps = [1, 4, 7, 8, 13];
-    final labels = [
-      t('status_placed'),
-      t('status_accept'),
-      t('status_preparing'),
-      t('status_prepared'),
-      t('status_delivered'),
-    ];
-    return Row(
-      children: [
-        for (var i = 0; i < steps.length; i++) ...[
-          Expanded(
-            child: Column(
-              children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: status >= steps[i] ? brand : Colors.white,
-                    border: Border.all(color: brand, width: 2),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(labels[i], textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: heading)),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
 }

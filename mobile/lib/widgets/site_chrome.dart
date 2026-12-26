@@ -75,11 +75,13 @@ class SiteHeader extends StatelessWidget {
     this.onCashback,
     this.onCampaign,
     this.onFollow,
+    this.showLanguage = false,
   });
 
   final AppState state;
   final VoidCallback onCart;
   final bool showMenuTools;
+  final bool showLanguage;
   final bool? showBack;
   final VoidCallback? onBranch;
   final VoidCallback? onCashback;
@@ -91,6 +93,9 @@ class SiteHeader extends StatelessWidget {
     final t = state.strings.t;
     final route = ModalRoute.of(context);
     final canLeave = showBack ?? (route != null && !route.isFirst);
+    final compactBar = !showMenuTools || canLeave;
+    final logoWidth = compactBar ? 72.0 : 96.0;
+
     return Material(
       color: Colors.white,
       elevation: 1,
@@ -98,105 +103,42 @@ class SiteHeader extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
-                    child: Image.asset('assets/logo.png', width: 112, fit: BoxFit.contain),
+                  if (canLeave)
+                    IconButton(
+                      tooltip: t('back'),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back, color: heading),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    ),
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: () {
+                        if (canLeave) {
+                          Navigator.pop(context);
+                        } else {
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                        }
+                      },
+                      child: Image.asset('assets/logo.png', width: logoWidth, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                    ),
                   ),
-                  const Spacer(),
                   _NotificationBell(state: state),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    onSelected: state.setLanguage,
-                    itemBuilder: (context) => [
-                      for (final code in const ['az', 'en', 'ru'])
-                        PopupMenuItem(
-                          value: code,
-                          child: Row(
-                            children: [
-                              _Flag(url: _languageImage(code)),
-                              const SizedBox(width: 8),
-                              Text(code.toUpperCase(), style: const TextStyle(color: heading)),
-                            ],
-                          ),
-                        ),
-                    ],
-                    child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Row(
-                        children: [
-                          _Flag(url: state.languageImage),
-                          const SizedBox(width: 6),
-                          Text(state.language.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: heading)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (state.signedIn) ...[
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: state.signOut,
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        height: 32,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.logout, size: 14, color: heading),
-                            const SizedBox(width: 4),
-                            Text(t('sign_out'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: heading)),
-                          ],
-                        ),
-                      ),
-                    ),
+                  const SizedBox(width: 2),
+                  _HeaderCartButton(state: state, onCart: onCart, compact: compactBar),
+                  if (showLanguage) ...[
+                    const SizedBox(width: 4),
+                    _HeaderLanguagePicker(state: state, languageImage: _languageImage),
                   ],
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: onCart,
-                    borderRadius: BorderRadius.circular(24),
-                    child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(24)),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.shopping_bag_outlined, size: 14, color: Colors.white),
-                          const SizedBox(width: 6),
-                          Text(state.money(state.subtotal), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white)),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               ),
-              if (canLeave)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: IconButton(
-                    tooltip: t('back'),
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, color: heading),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                    alignment: Alignment.centerLeft,
-                  ),
-                ),
               if (showMenuTools && onBranch != null && state.orderMode == 'online' && state.currentBranch != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -282,6 +224,126 @@ class SiteHeader extends StatelessWidget {
   }
 }
 
+class _HeaderCartButton extends StatelessWidget {
+  const _HeaderCartButton({required this.state, required this.onCart, required this.compact});
+
+  final AppState state;
+  final VoidCallback onCart;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = state.cartCount;
+    if (compact) {
+      return Tooltip(
+        message: state.money(state.subtotal),
+        child: InkWell(
+          onTap: onCart,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(20)),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                const Icon(Icons.shopping_bag_outlined, size: 18, color: Colors.white),
+                if (count > 0)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: brand), borderRadius: BorderRadius.circular(10)),
+                      alignment: Alignment.center,
+                      child: Text(
+                        count > 99 ? '99+' : '$count',
+                        style: const TextStyle(color: brand, fontSize: 9, fontWeight: FontWeight.w700, height: 1.1),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return InkWell(
+      onTap: onCart,
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(24)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.shopping_bag_outlined, size: 16, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(state.money(state.subtotal), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+            if (count > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(10)),
+                child: Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderLanguagePicker extends StatelessWidget {
+  const _HeaderLanguagePicker({required this.state, required this.languageImage});
+
+  final AppState state;
+  final String? Function(String code) languageImage;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: state.strings.t('language'),
+      onSelected: state.setLanguage,
+      itemBuilder: (context) => [
+        for (final code in const ['az', 'en', 'ru'])
+          PopupMenuItem(
+            value: code,
+            child: Row(
+              children: [
+                _Flag(url: languageImage(code)),
+                const SizedBox(width: 8),
+                Text(code.toUpperCase(), style: TextStyle(color: code == state.language ? brand : heading, fontWeight: FontWeight.w500)),
+                if (code == state.language) ...[const Spacer(), const Icon(Icons.check, size: 16, color: brand)],
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            _Flag(url: state.languageImage),
+            const SizedBox(width: 6),
+            Text(state.language.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: heading)),
+            const Icon(Icons.keyboard_arrow_down, size: 16, color: paragraph),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _NotificationBell extends StatelessWidget {
   const _NotificationBell({required this.state});
 
@@ -300,8 +362,8 @@ class _NotificationBell extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(24),
         child: SizedBox(
-          width: 32,
-          height: 32,
+          width: 36,
+          height: 36,
           child: Stack(
             clipBehavior: Clip.none,
             children: [

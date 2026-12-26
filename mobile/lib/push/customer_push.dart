@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
+import '../notifications/local_notification_store.dart';
 import 'push_platform.dart';
 
 const _optionsKey = 'fcm-firebase-options';
@@ -264,10 +265,48 @@ class CustomerPush {
     await prefs.setString(_tokenKey, token);
   }
 
+  Future<void> _saveToInbox({
+    required String title,
+    required String body,
+    String kind = 'general',
+  }) async {
+    await LocalNotificationStore.instance.append(title: title, description: body, kind: kind);
+    await _onPromo?.call();
+  }
+
+  Future<void> notifyOrderUpdate({required String title, required String body}) async {
+    await _saveToInbox(title: title, body: body, kind: 'order');
+    if (kIsWeb) {
+      await showWebNotification(title: title, body: body, onTap: _openInbox);
+      await playWebNotificationSound(_setting['notification_audio']?.toString());
+      return;
+    }
+    await _ensureLocalNotifications();
+    await _local.show(
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: 'Promo and push notifications from Rayyan\'s Corner',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          sound: const RawResourceAndroidNotificationSound('notification'),
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true, presentBadge: true),
+      ),
+    );
+  }
+
   Future<void> _onForeground(RemoteMessage message) async {
     if (_isStaffAlert(message)) return;
     final title = message.notification?.title ?? message.data['title']?.toString() ?? 'Notification';
     final body = message.notification?.body ?? message.data['body']?.toString() ?? '';
+    await _saveToInbox(title: title, body: body, kind: 'promo');
     if (kIsWeb) {
       await showWebNotification(title: title, body: body, onTap: _openInbox);
       await playWebNotificationSound(_setting['notification_audio']?.toString());
@@ -293,7 +332,6 @@ class CustomerPush {
         payload: 'notifications',
       );
     }
-    await _onPromo?.call();
   }
 
   Future<void> _ensureLocalNotifications() async {

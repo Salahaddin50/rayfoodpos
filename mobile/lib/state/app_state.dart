@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../l10n/strings.dart';
 import '../models/cart_line.dart';
+import '../notifications/local_notification_store.dart';
 import '../push/customer_push.dart';
 
 class AppState extends ChangeNotifier {
@@ -123,6 +124,7 @@ class AppState extends ChangeNotifier {
         }
       }
       await refreshCatalog();
+      await refreshUnreadNotifications();
       await CustomerPush.instance.configure(setting);
       if (signedIn) {
         try {
@@ -354,50 +356,22 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshUnreadNotifications() async {
-    if (!signedIn) {
-      unreadNotifications = 0;
-      notifyListeners();
-      return;
-    }
-    try {
-      final payload = await api.get('frontend/customer/notifications/unread-count');
-      unreadNotifications = asInt(payload is Map ? payload['unread_count'] : 0);
-    } catch (_) {
-      unreadNotifications = 0;
-    }
+    final items = await LocalNotificationStore.instance.load();
+    notifications = items;
+    unreadNotifications = LocalNotificationStore.instance.unreadCount(items);
     notifyListeners();
   }
 
   Future<List<Map<String, dynamic>>> loadNotifications() async {
-    if (!signedIn) {
-      notifications = [];
-      unreadNotifications = 0;
-      notifyListeners();
-      return notifications;
-    }
-    final payload = await api.get('frontend/customer/notifications');
-    notifications = asList(payload).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
-    unreadNotifications = asInt(payload is Map ? payload['unread_count'] : 0);
+    notifications = await LocalNotificationStore.instance.load();
+    unreadNotifications = LocalNotificationStore.instance.unreadCount(notifications);
     notifyListeners();
     return notifications;
   }
 
   Future<void> markNotificationsRead({int? id}) async {
-    if (!signedIn) return;
-    try {
-      final payload = await api.post('frontend/customer/notifications/read', {
-        if (id != null) 'id': id,
-      });
-      notifications = asList(payload).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
-      unreadNotifications = asInt(payload is Map ? payload['unread_count'] : 0);
-    } catch (_) {
-      if (id == null) {
-        unreadNotifications = 0;
-        notifications = [
-          for (final row in notifications) {...row, 'read': true},
-        ];
-      }
-    }
+    notifications = await LocalNotificationStore.instance.markRead(id: id);
+    unreadNotifications = LocalNotificationStore.instance.unreadCount(notifications);
     notifyListeners();
   }
 
