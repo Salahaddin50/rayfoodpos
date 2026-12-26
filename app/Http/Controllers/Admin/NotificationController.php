@@ -110,7 +110,7 @@ class NotificationController extends AdminController
      */
     public function customerTokenStats(): JsonResponse
     {
-        $count = count(app(PushTokenService::class)->signedInCustomerTokens());
+        $count = count(app(PushTokenService::class)->customerBroadcastTokens());
 
         return new JsonResponse([
             'status'             => true,
@@ -144,15 +144,14 @@ class NotificationController extends AdminController
             ]);
         }
 
-        // Only devices that registered while the customer was signed in,
-        // and whose WhatsApp still has an active customer session.
-        $tokens = app(PushTokenService::class)->signedInCustomerTokens();
+        // Web/PWA: signed-in customers only. Native Flutter app: all opted-in devices (guest or signed in).
+        $tokens = app(PushTokenService::class)->customerBroadcastTokens();
         $customerCount = count($tokens);
 
         if (empty($tokens)) {
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'No signed-in customer devices are ready. The customer must sign in, open the app, and allow notifications.',
+                'message' => 'No customer devices are ready. Web users must sign in; app users must open the app and allow notifications.',
                 'customer_pwa_count' => 0,
                 'admin_device_count' => 0,
             ], 422);
@@ -181,7 +180,7 @@ class NotificationController extends AdminController
             $reason = !empty($result['last_error']) ? ' FCM error: ' . $result['last_error'] : '';
             return new JsonResponse([
                 'status'  => false,
-                'message' => 'Send failed for all signed-in customer devices (' . $failed . ').' . $reason,
+                'message' => 'Send failed for all customer devices (' . $failed . ').' . $reason,
                 'count'   => count($tokens),
                 'customer_pwa_count' => $customerCount,
                 'admin_device_count' => 0,
@@ -193,7 +192,7 @@ class NotificationController extends AdminController
 
         return new JsonResponse([
             'status'  => true,
-            'message' => "Sent to {$success} signed-in customer device(s)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
+            'message' => "Sent to {$success} customer device(s)" . ($failed > 0 ? ", {$failed} failed" : '') . '.',
             'count'   => count($tokens),
             'customer_pwa_count' => $customerCount,
             'admin_device_count' => 0,

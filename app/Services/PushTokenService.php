@@ -56,6 +56,35 @@ class PushTokenService
             ->all();
     }
 
+    /**
+     * Flutter Android/iOS app devices (signed in or guest). Web PWA unchanged.
+     */
+    public function flutterAppCustomerTokens(): array
+    {
+        if (!Schema::hasTable('customer_device_tokens')) {
+            return [];
+        }
+
+        return CustomerDeviceToken::query()
+            ->whereIn('platform', ['flutter-android', 'flutter-ios'])
+            ->pluck('token')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Tokens that receive admin "customer app push": signed-in web/PWA + all native Flutter apps.
+     */
+    public function customerBroadcastTokens(): array
+    {
+        return array_values(array_unique(array_merge(
+            $this->signedInCustomerTokens(),
+            $this->flutterAppCustomerTokens()
+        )));
+    }
+
     public function excludeCustomerTokens(array $tokens): array
     {
         $customerTokens = array_flip($this->customerTokens());

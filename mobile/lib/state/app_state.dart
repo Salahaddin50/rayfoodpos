@@ -46,7 +46,8 @@ class AppState extends ChangeNotifier {
     return null;
   }
   bool get signedIn => session != null && (session!['token'] as String?)?.isNotEmpty == true;
-  bool get pushNeedsEnable => signedIn && CustomerPush.instance.needsEnable;
+  bool get pushNeedsEnable =>
+      (signedIn || !kIsWeb) && CustomerPush.instance.needsEnable;
   String get whatsapp => session?['whatsapp']?.toString() ?? '';
   String get currency => setting['site_default_currency_symbol']?.toString() ?? '₼';
   double get subtotal => cart.fold(0, (sum, line) => sum + line.total);
@@ -145,6 +146,8 @@ class AppState extends ChangeNotifier {
       }
       await refreshUnreadNotifications();
       if (signedIn) {
+        await CustomerPush.instance.registerIfReady(forcePermission: true);
+      } else if (!kIsWeb) {
         await CustomerPush.instance.registerIfReady(forcePermission: true);
       }
     } catch (error) {
@@ -341,7 +344,11 @@ class AppState extends ChangeNotifier {
     notifications = [];
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('customer-session');
-    await CustomerPush.instance.refreshEnableState();
+    if (!kIsWeb) {
+      await CustomerPush.instance.registerIfReady(forcePermission: false);
+    } else {
+      await CustomerPush.instance.refreshEnableState();
+    }
     notifyListeners();
   }
 

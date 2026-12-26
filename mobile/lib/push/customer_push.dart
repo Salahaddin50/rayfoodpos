@@ -36,6 +36,9 @@ class CustomerPush {
   bool needsEnable = false;
   String? lastError;
 
+  /// Native app can receive promo push without customer sign-in; Flutter web matches PWA (sign-in required).
+  bool get _allowsGuestRegistration => !kIsWeb;
+
   static Future<void> ensureFirebaseFromStorage() async {
     if (Firebase.apps.isNotEmpty) return;
     if (!kIsWeb) {
@@ -160,7 +163,7 @@ class CustomerPush {
   }
 
   Future<void> registerIfReady({bool forcePermission = false}) async {
-    if (_isSignedIn?.call() != true) {
+    if (_isSignedIn?.call() != true && !_allowsGuestRegistration) {
       registered = false;
       needsEnable = false;
       return;
@@ -233,7 +236,7 @@ class CustomerPush {
   }
 
   Future<void> refreshEnableState() async {
-    if (_isSignedIn?.call() != true) {
+    if (_isSignedIn?.call() != true && !_allowsGuestRegistration) {
       needsEnable = false;
       return;
     }
@@ -252,11 +255,13 @@ class CustomerPush {
   }
 
   Future<void> _registerToken(String token) async {
-    if (_isSignedIn?.call() != true || _api == null) return;
+    if (_api == null) return;
+    if (_isSignedIn?.call() != true && !_allowsGuestRegistration) return;
+    final signedIn = _isSignedIn?.call() == true;
     await _api!.post('frontend/customer-device-token', {
       'token': token,
       'branch_id': _branchId?.call(),
-      'whatsapp': _whatsapp?.call(),
+      if (signedIn) 'whatsapp': _whatsapp?.call(),
       'platform': _platformName(),
     });
     registered = true;
