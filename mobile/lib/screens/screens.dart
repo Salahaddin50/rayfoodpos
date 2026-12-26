@@ -1319,15 +1319,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       backgroundColor: const Color(0xFFF7F7FC),
       body: Column(
         children: [
-          SiteHeader(state: state, showMenuTools: false, onCart: () => openCart(context, state)),
+          SiteHeader(
+            state: state,
+            showMenuTools: false,
+            showBack: false,
+            onCart: () => openCart(context, state),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                TextButton.icon(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back, size: 16, color: brand),
-                  label: Text(t('menu'), style: const TextStyle(color: brand)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back, size: 16, color: brand),
+                    label: Text(t('menu'), style: const TextStyle(color: brand)),
+                  ),
                 ),
                 _CheckoutCard(
                   title: t('whatsapp'),

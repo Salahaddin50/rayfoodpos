@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -93,13 +95,14 @@ class SiteHeader extends StatelessWidget {
     final t = state.strings.t;
     final route = ModalRoute.of(context);
     final canLeave = showBack ?? (route != null && !route.isFirst);
-    final compactBar = !showMenuTools || canLeave;
-    final logoWidth = compactBar ? 72.0 : 96.0;
+    // Same logo width on every screen (website mobile w-28 ≈ 112 logical px).
+    const logoWidth = 112.0;
 
     return Material(
       color: Colors.white,
       elevation: 1,
       shadowColor: Colors.black12,
+      clipBehavior: Clip.hardEdge,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -107,38 +110,80 @@ class SiteHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  if (canLeave)
-                    IconButton(
-                      tooltip: t('back'),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final gap = 8.0;
+                  final actionCount = (showLanguage ? 1 : 0) + 2;
+                  final reservedForActions = actionCount * 56.0 + (actionCount - 1) * gap;
+                  final logoW = math.min(
+                    logoWidth,
+                    math.max(64.0, constraints.maxWidth - reservedForActions - 8),
+                  );
+
+                  final actions = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showLanguage) ...[
+                        _HeaderLanguagePicker(state: state, languageImage: _languageImage),
+                        SizedBox(width: gap),
+                      ],
+                      _NotificationBell(state: state),
+                      SizedBox(width: gap),
+                      _HeaderCartButton(state: state, onCart: onCart, compact: false),
+                    ],
+                  );
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: GestureDetector(
+                            onTap: () {
+                              if (canLeave) {
+                                Navigator.pop(context);
+                              } else {
+                                Navigator.of(context).popUntil((r) => r.isFirst);
+                              }
+                            },
+                            child: Image.asset(
+                              'assets/logo.png',
+                              width: logoW,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.centerLeft,
+                            ),
+                          ),
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: actions,
+                      ),
+                    ],
+                  );
+                },
+              ),
+              if (canLeave)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: heading),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                    ),
-                  Flexible(
-                    child: GestureDetector(
-                      onTap: () {
-                        if (canLeave) {
-                          Navigator.pop(context);
-                        } else {
-                          Navigator.of(context).popUntil((r) => r.isFirst);
-                        }
-                      },
-                      child: Image.asset('assets/logo.png', width: logoWidth, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+                      style: TextButton.styleFrom(
+                        foregroundColor: heading,
+                        padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.arrow_back, size: 18),
+                      label: Text(t('back'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                     ),
                   ),
-                  _NotificationBell(state: state),
-                  const SizedBox(width: 2),
-                  _HeaderCartButton(state: state, onCart: onCart, compact: compactBar),
-                  if (showLanguage) ...[
-                    const SizedBox(width: 4),
-                    _HeaderLanguagePicker(state: state, languageImage: _languageImage),
-                  ],
-                ],
-              ),
+                ),
               if (showMenuTools && onBranch != null && state.orderMode == 'online' && state.currentBranch != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -275,8 +320,8 @@ class _HeaderCartButton extends StatelessWidget {
       onTap: onCart,
       borderRadius: BorderRadius.circular(24),
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(24)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -325,11 +370,11 @@ class _HeaderLanguagePicker extends StatelessWidget {
           ),
       ],
       child: Container(
-        height: 36,
+        height: 32,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFFE5E7EB)),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
           children: [
@@ -362,12 +407,12 @@ class _NotificationBell extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(24),
         child: SizedBox(
-          width: 36,
-          height: 36,
+          width: 32,
+          height: 32,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              const Center(child: Icon(Icons.notifications_outlined, color: heading, size: 22)),
+              const Center(child: Icon(Icons.notifications_outlined, color: heading, size: 20)),
               if (count > 0)
                 Positioned(
                   right: -2,
