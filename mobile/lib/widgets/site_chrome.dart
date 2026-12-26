@@ -86,15 +86,6 @@ class SiteHeader extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (canLeave)
-                    IconButton(
-                      tooltip: t('back'),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: heading),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                    ),
                   GestureDetector(
                     onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
                     child: Image.asset('assets/logo.png', width: 112, fit: BoxFit.contain),
@@ -175,6 +166,19 @@ class SiteHeader extends StatelessWidget {
                   ),
                 ],
               ),
+              if (canLeave)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: IconButton(
+                    tooltip: t('back'),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back, color: heading),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    alignment: Alignment.centerLeft,
+                  ),
+                ),
               if (showMenuTools && onBranch != null && state.orderMode == 'online' && state.currentBranch != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
