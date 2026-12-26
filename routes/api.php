@@ -718,6 +718,12 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
             ->middleware('throttle:30,1,customer-me');
         Route::post('/logout', [\App\Http\Controllers\Frontend\CustomerAuthController::class, 'logout'])
             ->middleware('throttle:10,1,customer-logout');
+        Route::get('/notifications', [\App\Http\Controllers\Frontend\CustomerPromoNotificationController::class, 'index'])
+            ->middleware('throttle:30,1,customer-notifications');
+        Route::get('/notifications/unread-count', [\App\Http\Controllers\Frontend\CustomerPromoNotificationController::class, 'unreadCount'])
+            ->middleware('throttle:60,1,customer-notifications-count');
+        Route::post('/notifications/read', [\App\Http\Controllers\Frontend\CustomerPromoNotificationController::class, 'markRead'])
+            ->middleware('throttle:30,1,customer-notifications-read');
     });
 });
 

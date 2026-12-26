@@ -131,6 +131,19 @@ class NotificationController extends AdminController
             'url'         => 'nullable|string|max:255',
         ]);
 
+        // Persist the Promo broadcast so signed-in customers can read it in the app inbox.
+        try {
+            app(\App\Services\CustomerPromoNotificationService::class)->record(
+                (string) $request->input('title'),
+                (string) $request->input('description'),
+                $request->input('url') ?: '/online'
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to store customer promo notification', [
+                'message' => $e->getMessage(),
+            ]);
+        }
+
         // Only devices that registered while the customer was signed in,
         // and whose WhatsApp still has an active customer session.
         $tokens = app(PushTokenService::class)->signedInCustomerTokens();
