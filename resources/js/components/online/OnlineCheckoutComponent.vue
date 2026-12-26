@@ -198,7 +198,7 @@
                                 <!-- Gift progress appears only when the cart already has the campaign product -->
                                 <div v-if="cartHasCampaignItem">
                                 <!-- Zero Progress - Encouraging Message -->
-                                <div v-if="campaignStatus.current_progress === 0" class="text-center py-3">
+                                <div v-if="Number(campaignStatus.current_progress) === 0" class="text-center py-3">
                                     <div class="bg-blue-50 rounded-lg p-4 border border-blue-200">
                                         <p class="text-sm font-medium text-blue-900 leading-relaxed">
                                             {{ campaignStatus.counts_exact_item
@@ -208,40 +208,34 @@
                                     </div>
                                 </div>
 
-                                <!-- Has Progress - Show Circles -->
-                                <div v-else>
-                                    <!-- Progress Circles -->
-                                    <div class="flex justify-center flex-wrap gap-2 mb-3">
-                                        <div 
-                                            v-for="n in campaignStatus.required_purchases" 
-                                            :key="n"
-                                            class="w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-medium transition-all"
-                                            :class="n <= campaignStatus.current_progress ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-gray-400 bg-white'"
-                                        >
-                                            <span v-if="n <= campaignStatus.current_progress">✓</span>
-                                            <span v-else>{{ n }}</span>
-                                        </div>
-                                    </div>
-                                    <p class="text-center text-sm text-gray-600 mb-2">
-                                        {{ campaignStatus.current_progress }} / {{ campaignStatus.required_purchases }} {{ campaignStatus.counts_exact_item ? $t('label.purchases') : $t('label.orders') }}
-                                    </p>
-                                    <p v-if="campaignStatus.counts_exact_item && campaignStatus.free_item" class="text-center text-xs text-blue-600 mb-3">
-                                        <i class="lab lab-info-circle"></i>
-                                        {{ $t('message.only_matching_item_counts', { item: campaignStatus.free_item.name }) }}
-                                    </p>
-                                    <p v-else-if="campaignStatus.free_item && campaignStatus.free_item.category_name" class="text-center text-xs text-blue-600 mb-3">
-                                        <i class="lab lab-info-circle"></i>
-                                        {{ $t('message.only_category_orders_count', { category: campaignStatus.free_item.category_name }) }}
-                                    </p>
+                                <div
+                                    class="flex justify-center flex-wrap gap-2 mb-3"
+                                    role="img"
+                                    :aria-label="`${Number(campaignStatus.current_progress) || 0} / ${Number(campaignStatus.required_purchases) || 0}`"
+                                >
+                                    <div
+                                        v-for="n in (Number(campaignStatus.required_purchases) || 0)"
+                                        :key="n"
+                                        class="w-8 h-8 rounded-full border-2 transition-all"
+                                        :class="n <= (Number(campaignStatus.current_progress) || 0) ? 'bg-primary border-primary' : 'bg-white border-gray-300'"
+                                    ></div>
+                                </div>
+                                <p v-if="campaignStatus.counts_exact_item && campaignStatus.free_item" class="text-center text-xs text-blue-600 mb-3">
+                                    <i class="lab lab-info-circle"></i>
+                                    {{ $t('message.only_matching_item_counts', { item: campaignStatus.free_item.name }) }}
+                                </p>
+                                <p v-else-if="campaignStatus.free_item && campaignStatus.free_item.category_name" class="text-center text-xs text-blue-600 mb-3">
+                                    <i class="lab lab-info-circle"></i>
+                                    {{ $t('message.only_category_orders_count', { category: campaignStatus.free_item.category_name }) }}
+                                </p>
 
-                                    <!-- Not Yet Entitled -->
-                                    <div v-if="campaignStatus.rewards_available === 0 && campaignStatus.free_item && ordersNeededForReward > 0" class="text-center">
-                                        <p class="text-sm text-gray-700">
-                                            {{ campaignStatus.counts_exact_item
-                                                ? $t('message.buy_x_more_item_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name })
-                                                : $t('message.order_x_more_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name }) }}
-                                        </p>
-                                    </div>
+                                <!-- Not Yet Entitled -->
+                                <div v-if="campaignStatus.rewards_available === 0 && campaignStatus.free_item && ordersNeededForReward > 0" class="text-center">
+                                    <p class="text-sm text-gray-700">
+                                        {{ campaignStatus.counts_exact_item
+                                            ? $t('message.buy_x_more_item_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name })
+                                            : $t('message.order_x_more_to_get_free', { count: ordersNeededForReward, item: campaignStatus.free_item.name }) }}
+                                    </p>
                                 </div>
                                 </div>
 

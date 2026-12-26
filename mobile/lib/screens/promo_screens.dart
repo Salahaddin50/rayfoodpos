@@ -19,6 +19,17 @@ String promoPhone(String local) {
   return '+994$digits';
 }
 
+String promoEndDateLabel(dynamic value, String Function(String) t) {
+  final raw = value?.toString().trim() ?? '';
+  if (raw.isEmpty || raw == 'null') return t('ongoing');
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) return raw;
+  final local = parsed.toLocal();
+  final day = local.day.toString().padLeft(2, '0');
+  final month = local.month.toString().padLeft(2, '0');
+  return '$day.$month.${local.year}';
+}
+
 class CashbackScreen extends StatefulWidget {
   const CashbackScreen({super.key, required this.state});
 
@@ -141,8 +152,7 @@ class _CashbackScreenState extends State<CashbackScreen> {
   @override
   Widget build(BuildContext context) {
     final t = widget.state.strings.t;
-    return Scaffold(
-      backgroundColor: Colors.white,
+    return SitePage(
       body: Column(
         children: [
           SiteHeader(state: widget.state, showMenuTools: false, onCart: () => openCart(context, widget.state)),
@@ -210,6 +220,7 @@ class _CashbackScreenState extends State<CashbackScreen> {
           if (row['description'] != null) Text(row['description'].toString(), style: const TextStyle(fontSize: 12, color: paragraph)),
           if (expandedId == id) ...[
             const SizedBox(height: 6),
+            Text('${t('end_date')}: ${promoEndDateLabel(row['end_date'], t)}', style: const TextStyle(fontSize: 12, color: paragraph)),
             Text(t('cashback_philosophy'), style: const TextStyle(fontSize: 12, color: paragraph)),
           ],
           const SizedBox(height: 8),
@@ -253,6 +264,8 @@ class _CashbackScreenState extends State<CashbackScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(data['cashback_name']?.toString() ?? ''),
+              const SizedBox(height: 8),
+              Text('${t('end_date')}: ${promoEndDateLabel(data['end_date'], t)}', style: const TextStyle(fontSize: 12, color: paragraph)),
               const SizedBox(height: 8),
               Text('${data['cashback_percent']}%'),
               Text('${t('cashback_balance')}: ${widget.state.money(asDouble(data['balance']))}'),
@@ -394,8 +407,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   Widget build(BuildContext context) {
     final t = widget.state.strings.t;
-    return Scaffold(
-      backgroundColor: Colors.white,
+    return SitePage(
       body: Column(
         children: [
           SiteHeader(state: widget.state, showMenuTools: false, onCart: () => openCart(context, widget.state)),
@@ -466,6 +478,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           if (row['description'] != null) Text(row['description'].toString(), style: const TextStyle(fontSize: 12, color: paragraph)),
           if (expandedId == id) ...[
             const SizedBox(height: 6),
+            Text('${t('end_date')}: ${promoEndDateLabel(row['end_date'], t)}', style: const TextStyle(fontSize: 12, color: paragraph)),
             if (percentage)
               Text('${t('discount')}: ${row['discount_value']}%', style: const TextStyle(fontSize: 12))
             else ...[
@@ -513,6 +526,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(data['campaign_name']?.toString() ?? ''),
+              const SizedBox(height: 8),
+              Text('${t('end_date')}: ${promoEndDateLabel(data['end_date'], t)}', style: const TextStyle(fontSize: 12, color: paragraph)),
               const SizedBox(height: 12),
               CampaignStampProgress(
                 current: asInt(data['current_progress']),

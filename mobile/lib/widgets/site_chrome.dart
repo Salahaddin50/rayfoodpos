@@ -13,6 +13,24 @@ const chip = Color(0xFFEFF0F6);
 const surface = Color(0xFFF7F7FC);
 const line = Color(0xFFEFF0F6);
 
+class SitePage extends StatelessWidget {
+  const SitePage({super.key, required this.body, this.backgroundColor = Colors.white});
+
+  final Widget body;
+  final Color backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        top: false,
+        child: body,
+      ),
+    );
+  }
+}
+
 class SiteImage extends StatelessWidget {
   const SiteImage({super.key, required this.url, this.width, this.height, this.radius = 8, this.fit = BoxFit.cover});
 

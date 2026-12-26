@@ -35,6 +35,7 @@ class AppState extends ChangeNotifier {
   int unreadNotifications = 0;
   List<Map<String, dynamic>> notifications = [];
   int notificationOpenNonce = 0;
+  int? lastOrderId;
 
   String get language => strings.code;
   String? get languageImage {
@@ -102,6 +103,7 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedLanguage = prefs.getString('language') ?? 'az';
+      lastOrderId = prefs.getInt('last-order-id');
       await setLanguage(savedLanguage, persist: false);
       final rawSession = prefs.getString('customer-session');
       if (rawSession != null) {
@@ -141,7 +143,7 @@ class AppState extends ChangeNotifier {
       }
       await refreshUnreadNotifications();
       if (signedIn) {
-        await CustomerPush.instance.registerIfReady();
+        await CustomerPush.instance.registerIfReady(forcePermission: true);
       }
     } catch (error) {
       bootError = error.toString();
@@ -570,8 +572,16 @@ class AppState extends ChangeNotifier {
       'items': jsonEncode(cart.map((line) => line.toOrderItem(branchId ?? 0)).toList()),
     };
     final payload = await api.post('table/dining-order', body);
+    final order = asMap(payload);
+    final orderId = asInt(order['id']);
+    if (orderId > 0) {
+      lastOrderId = orderId;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('last-order-id', orderId);
+    }
     clearCart();
-    return asMap(payload);
+    notifyListeners();
+    return order;
   }
 
   Future<Map<String, dynamic>> orderShow(int id) async {

@@ -78,6 +78,7 @@ import { onlineUser } from './modules/onlineUser';
 import { driver } from './modules/driver';
 import { campaign } from './modules/campaign';
 import { cashback } from './modules/cashback';
+import { appBanner } from './modules/appBanner';
 
 
 export default new createStore({
@@ -161,7 +162,8 @@ export default new createStore({
         onlineUser,
         driver,
         campaign,
-        cashback
+        cashback,
+        appBanner
     },
     plugins: [
         createPersistedState({

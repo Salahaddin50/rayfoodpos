@@ -37,6 +37,12 @@ class CustomerPush {
 
   static Future<void> ensureFirebaseFromStorage() async {
     if (Firebase.apps.isNotEmpty) return;
+    if (!kIsWeb) {
+      try {
+        await Firebase.initializeApp();
+        return;
+      } catch (_) {}
+    }
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_optionsKey);
     if (raw == null) return;
@@ -108,9 +114,13 @@ class CustomerPush {
     try {
       await _saveOptions(options);
       if (Firebase.apps.isEmpty) {
-        try {
-          await Firebase.initializeApp();
-        } catch (_) {
+        if (!kIsWeb) {
+          try {
+            await Firebase.initializeApp();
+          } catch (_) {
+            await Firebase.initializeApp(options: options);
+          }
+        } else {
           await Firebase.initializeApp(options: options);
         }
       }

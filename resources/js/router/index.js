@@ -32,6 +32,7 @@ import onlineUserRoutes from "./modules/onlineUserRoutes";
 import driverRoutes from "./modules/driverRoutes";
 import campaignRoutes from "./modules/campaignRoutes";
 import cashbackRoutes from "./modules/cashbackRoutes";
+import bannerRoutes from "./modules/bannerRoutes";
 import pushNotificationRoutes from "./modules/pushNotificationRoutes";
 
 
@@ -95,6 +96,7 @@ export const routes = baseRoutes.concat(
     driverRoutes,
     campaignRoutes,
     cashbackRoutes,
+    bannerRoutes,
     pushNotificationRoutes
 );
 

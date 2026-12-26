@@ -54,8 +54,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
-        return Scaffold(
-          backgroundColor: Colors.white,
+        return SitePage(
           body: Column(
             children: [
               SiteHeader(

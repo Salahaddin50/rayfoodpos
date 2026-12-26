@@ -87,14 +87,19 @@ List<dynamic> asList(dynamic payload) {
 }
 
 Map<String, dynamic> asMap(dynamic payload) {
-  if (payload is Map<String, dynamic>) {
-    if (payload['data'] is Map<String, dynamic>) {
-      return payload['data'] as Map<String, dynamic>;
-    }
-    return payload;
+  if (payload is Map) {
+    final map = Map<String, dynamic>.from(payload);
+    final data = map['data'];
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return map;
   }
-  if (payload is Map) return Map<String, dynamic>.from(payload);
   return <String, dynamic>{};
+}
+
+List<dynamic> asResourceList(dynamic value) {
+  if (value is List) return value;
+  if (value is Map && value['data'] is List) return value['data'] as List;
+  return const [];
 }
 
 double asDouble(dynamic value) {

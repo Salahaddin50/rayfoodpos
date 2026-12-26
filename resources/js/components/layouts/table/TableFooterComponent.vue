@@ -368,6 +368,10 @@
                                     <span class="font-medium">{{ $t('label.description') }}:</span>
                                     <span class="break-words">{{ campaign.description }}</span>
                                 </div>
+                                <div>
+                                    <span class="font-medium">{{ $t('label.end_date') }}:</span>
+                                    {{ campaign.end_date ? formatCampaignDate(campaign.end_date) : $t('label.ongoing') }}
+                                </div>
                                 <div v-if="campaign.type_name === 'percentage'">
                                     <span class="font-medium">{{ $t('label.discount') }}:</span>
                                     {{ campaign.discount_value }}%
@@ -497,6 +501,10 @@
                     {{ campaignProgress.is_completed ? $t('label.campaign_completed') : $t('label.campaign_progress') }}
                 </h4>
                 <p class="text-sm text-gray-600 mt-1">{{ campaignProgress.campaign_name }}</p>
+                <p class="text-xs text-gray-500 mt-1">
+                    {{ $t('label.end_date') }}:
+                    {{ campaignProgress.end_date ? formatCampaignDate(campaignProgress.end_date) : $t('label.ongoing') }}
+                </p>
             </div>
 
             <!-- Campaign Completed Message -->
@@ -523,9 +531,9 @@
             </p>
 
             <!-- Progress Circles (for active item type campaigns) -->
-            <div v-else-if="campaignProgress.type === 'item' && !campaignProgress.is_completed" class="mt-4">
+            <div v-else-if="showsCampaignStampProgress(campaignProgress)" class="mt-4">
                 <!-- Zero Progress - Encouraging Message -->
-                <div v-if="campaignProgress.current_progress === 0" class="text-center py-3">
+                <div v-if="campaignStampFilled(campaignProgress) === 0" class="text-center py-3">
                     <div class="bg-blue-50 rounded-lg p-4 border border-blue-200">
                         <p class="text-sm font-medium text-blue-900 leading-relaxed">
                             {{ campaignProgress.counts_exact_item
@@ -535,41 +543,37 @@
                     </div>
                 </div>
 
-                <!-- Has Progress - Show Circles -->
-                <div v-else>
-                    <div class="flex justify-center flex-wrap gap-2 mb-4">
-                        <div 
-                            v-for="n in campaignProgress.required_purchases" 
-                            :key="n"
-                            class="w-10 h-10 rounded-full border-2 flex items-center justify-center text-sm font-medium transition-all"
-                            :class="n <= campaignProgress.current_progress ? 'bg-primary border-primary text-white' : 'border-gray-300 text-gray-400'"
-                        >
-                            <span v-if="n <= campaignProgress.current_progress">✓</span>
-                            <span v-else>{{ n }}</span>
-                        </div>
-                    </div>
-                    <p class="text-center text-sm text-gray-600">
-                        {{ campaignProgress.current_progress }} / {{ campaignProgress.required_purchases }} {{ campaignProgress.counts_exact_item ? $t('label.purchases') : $t('label.orders') }}
-                    </p>
-                    <p v-if="campaignProgress.counts_exact_item && campaignProgress.free_item" class="text-center text-xs text-blue-600 mt-2">
-                        <i class="lab lab-info-circle"></i>
-                        {{ $t('message.only_matching_item_counts', { item: campaignProgress.free_item.name }) }}
-                    </p>
-                    <p v-else-if="campaignProgress.free_item && campaignProgress.free_item.category_name" class="text-center text-xs text-blue-600 mt-2">
-                        <i class="lab lab-info-circle"></i>
-                        {{ $t('message.only_category_orders_count', { category: campaignProgress.free_item.category_name }) }}
-                    </p>
-                    <p v-else-if="campaignProgress.free_item_category_name" class="text-center text-xs text-blue-600 mt-2">
-                        <i class="lab lab-info-circle"></i>
-                        {{ $t('message.only_category_orders_count', { category: campaignProgress.free_item_category_name }) }}
-                    </p>
-                    <p v-if="campaignProgress.is_complete && campaignProgress.rewards_available > 0" class="text-center text-sm text-green-600 font-medium mt-2">
-                        🎉 {{ $t('message.campaign_reward_ready') }}
-                    </p>
-                    <p v-if="campaignProgress.rewards_available > 0" class="text-center text-sm text-green-600 mt-1">
-                        {{ $t('label.rewards_available') }}: {{ campaignProgress.rewards_available }}
-                    </p>
+                <div
+                    v-if="campaignStampTotal(campaignProgress) > 0"
+                    class="flex justify-center flex-wrap gap-2 mb-4"
+                    role="img"
+                    :aria-label="`${campaignStampFilled(campaignProgress)} / ${campaignStampTotal(campaignProgress)}`"
+                >
+                    <div
+                        v-for="n in campaignStampTotal(campaignProgress)"
+                        :key="n"
+                        class="w-8 h-8 shrink-0 flex-none box-border rounded-full border-2 transition-all"
+                        :class="n <= campaignStampFilled(campaignProgress) ? 'bg-primary border-primary' : 'bg-white border-gray-300'"
+                    ></div>
                 </div>
+                <p v-if="campaignProgress.counts_exact_item && campaignProgress.free_item" class="text-center text-xs text-blue-600 mt-2">
+                    <i class="lab lab-info-circle"></i>
+                    {{ $t('message.only_matching_item_counts', { item: campaignProgress.free_item.name }) }}
+                </p>
+                <p v-else-if="campaignProgress.free_item && campaignProgress.free_item.category_name" class="text-center text-xs text-blue-600 mt-2">
+                    <i class="lab lab-info-circle"></i>
+                    {{ $t('message.only_category_orders_count', { category: campaignProgress.free_item.category_name }) }}
+                </p>
+                <p v-else-if="campaignProgress.free_item_category_name" class="text-center text-xs text-blue-600 mt-2">
+                    <i class="lab lab-info-circle"></i>
+                    {{ $t('message.only_category_orders_count', { category: campaignProgress.free_item_category_name }) }}
+                </p>
+                <p v-if="campaignProgress.is_complete && campaignProgress.rewards_available > 0" class="text-center text-sm text-green-600 font-medium mt-2">
+                    🎉 {{ $t('message.campaign_reward_ready') }}
+                </p>
+                <p v-if="campaignProgress.rewards_available > 0" class="text-center text-sm text-green-600 mt-1">
+                    {{ $t('label.rewards_available') }}: {{ campaignProgress.rewards_available }}
+                </p>
             </div>
 
             <div class="mt-4 border border-gray-200 rounded-lg overflow-hidden text-left">
@@ -720,6 +724,10 @@
                                     <span class="font-medium">{{ $t('label.cashback_percent') }}:</span>
                                     {{ cashback.cashback_percent }}%
                                 </div>
+                                <div>
+                                    <span class="font-medium">{{ $t('label.end_date') }}:</span>
+                                    {{ cashback.end_date ? formatCampaignDate(cashback.end_date) : $t('label.ongoing') }}
+                                </div>
                                 <p class="text-gray-500 italic">
                                     {{ $t('message.cashback_philosophy') }}
                                 </p>
@@ -818,6 +826,10 @@
                     {{ $t('label.cashback_status') }}
                 </h4>
                 <p class="text-sm text-gray-600 mt-1">{{ cashbackProgress.cashback_name }}</p>
+                <p class="text-xs text-gray-500 mt-1">
+                    {{ $t('label.end_date') }}:
+                    {{ cashbackProgress.end_date ? formatCampaignDate(cashbackProgress.end_date) : $t('label.ongoing') }}
+                </p>
             </div>
 
             <div class="mt-4 space-y-3">
@@ -1595,6 +1607,41 @@ export default {
                 year: 'numeric'
             });
         },
+        normalizeCampaignProgress: function (data, campaign) {
+            if (!data) return null;
+
+            const normalized = { ...data };
+            if (!normalized.type && campaign?.type_name) {
+                normalized.type = campaign.type_name;
+            }
+            normalized.required_purchases = Number(
+                normalized.required_purchases ?? campaign?.required_purchases ?? 0
+            );
+            normalized.current_progress = Number(normalized.current_progress ?? 0);
+            normalized.is_completed = normalized.is_completed === true
+                || normalized.is_completed === 1
+                || normalized.is_completed === '1';
+
+            return normalized;
+        },
+        showsCampaignStampProgress: function (progress) {
+            if (!progress || progress.is_completed) return false;
+            if (progress.type === 'percentage' || Number(progress.type) === 5) return false;
+            if (progress.type === 'item' || Number(progress.type) === 10) return true;
+            return this.campaignStampTotal(progress) > 0;
+        },
+        campaignStampTotal: function (progress) {
+            const total = Number(progress?.required_purchases);
+            return Number.isFinite(total) && total > 0 ? total : 0;
+        },
+        campaignStampFilled: function (progress) {
+            const total = this.campaignStampTotal(progress);
+            if (!total) return 0;
+
+            const current = Number(progress?.current_progress);
+            const filled = Number.isFinite(current) && current > 0 ? current : 0;
+            return filled > total ? total : filled;
+        },
         toggleCampaignInfo: function (campaignId) {
             this.expandedCampaignId = (this.expandedCampaignId === campaignId) ? null : campaignId;
         },
@@ -1826,7 +1873,7 @@ export default {
                 branch_id: branchId
             }).then((response) => {
                 if (response.data.status && response.data.data) {
-                    this.campaignProgress = response.data.data;
+                    this.campaignProgress = this.normalizeCampaignProgress(response.data.data);
                     // Set the user's joined campaign ID
                     if (response.data.data.campaign_id) {
                         this.userCampaignId = Number(response.data.data.campaign_id);
@@ -1918,7 +1965,7 @@ export default {
                 branch_id: branchId
             }).then((response) => {
                 if (response.data.status && response.data.data) {
-                    this.campaignProgress = response.data.data;
+                    this.campaignProgress = this.normalizeCampaignProgress(response.data.data, campaign);
                     this.showProgressModal = true;
                 }
                 this.campaignLoading.isActive = false;

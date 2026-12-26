@@ -73,6 +73,7 @@ use App\Http\Controllers\Admin\KitchenDisplaySystemController;
 use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\OnlineUserController;
 use App\Http\Controllers\Admin\CampaignController;
+use App\Http\Controllers\Admin\AppBannerController;
 use App\Http\Controllers\Admin\CampaignRegistrationController;
 use App\Http\Controllers\Admin\CashbackController;
 use App\Http\Controllers\Table\OrderController as TableOrderController;
@@ -398,6 +399,13 @@ Route::prefix('admin')->name('admin.')->middleware(['installed', 'apiKey', 'auth
         Route::delete('/registration/{campaign}/{registration}', [CampaignRegistrationController::class, 'destroy']);
     });
 
+    Route::prefix('app-banner')->name('app-banner.')->group(function () {
+        Route::get('/', [AppBannerController::class, 'index']);
+        Route::post('/', [AppBannerController::class, 'store']);
+        Route::match(['post', 'put', 'patch'], '/{appBanner}', [AppBannerController::class, 'update']);
+        Route::delete('/{appBanner}', [AppBannerController::class, 'destroy']);
+    });
+
     Route::prefix('cashback')->name('cashback.')->group(function () {
         Route::get('/', [CashbackController::class, 'index']);
         Route::get('/activities', [CashbackController::class, 'branchActivities']);
@@ -657,6 +665,8 @@ Route::prefix('frontend')->name('frontend.')->middleware(['installed', 'apiKey',
         Route::get('/', [FrontendBranchController::class, 'index']);
         Route::get('/show/{branch}', [FrontendBranchController::class, 'show']);
     });
+
+    Route::get('/banner', [\App\Http\Controllers\Frontend\AppBannerController::class, 'index']);
 
     Route::prefix('language')->name('language.')->group(function () {
         Route::get('/', [FrontendLanguageController::class, 'index']);

@@ -1,7 +1,8 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 
 import 'push/firebase_background.dart';
 import 'screens/notifications_screen.dart';
@@ -9,9 +10,21 @@ import 'screens/screens.dart';
 import 'state/app_state.dart';
 import 'widgets/site_chrome.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
   if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp();
+    } catch (_) {}
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   }
   runApp(const RayyanApp());
@@ -56,7 +69,12 @@ class _RayyanAppState extends State<RayyanApp> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = GoogleFonts.rubikTextTheme();
+    const textTheme = TextTheme(
+      bodyMedium: TextStyle(fontFamily: 'NotoSans', color: paragraph),
+      bodyLarge: TextStyle(fontFamily: 'NotoSans', color: paragraph),
+      titleMedium: TextStyle(fontFamily: 'NotoSans', color: heading),
+      titleLarge: TextStyle(fontFamily: 'NotoSans', color: heading),
+    );
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
@@ -66,9 +84,10 @@ class _RayyanAppState extends State<RayyanApp> {
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             useMaterial3: true,
+            fontFamily: 'NotoSans',
             scaffoldBackgroundColor: Colors.white,
             colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand),
-            textTheme: textTheme.apply(bodyColor: paragraph, displayColor: heading),
+            textTheme: textTheme.apply(fontFamily: 'NotoSans', bodyColor: paragraph, displayColor: heading),
             appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: heading, elevation: 0),
           ),
           home: AppRoot(state: state),
@@ -86,20 +105,22 @@ class AppRoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.booting) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: brand)));
+      return const Scaffold(body: SafeArea(child: Center(child: CircularProgressIndicator(color: brand))));
     }
     if (state.bootError != null) {
       return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(state.bootError!, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: state.boot, child: Text(state.strings.t('retry'))),
-              ],
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(state.bootError!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(onPressed: state.boot, child: Text(state.strings.t('retry'))),
+                ],
+              ),
             ),
           ),
         ),

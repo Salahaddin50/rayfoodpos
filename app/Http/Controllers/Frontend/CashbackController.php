@@ -243,6 +243,8 @@ class CashbackController extends Controller
                     'status'             => $onlineUser->cashback_status,
                     'cashback_joined_at' => $onlineUser->cashback_joined_at?->format('Y-m-d H:i:s'),
                     'description'        => $cashback->description,
+                    'start_date'         => $cashback->start_date,
+                    'end_date'           => $cashback->end_date,
                     'activities'         => $activities,
                 ],
             ]);

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "297964870987",
+    "project_id": "rayyanscorner",
+    "storage_bucket": "rayyanscorner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:297964870987:android:6eecee2b3d2f8dd0235cce",
+        "android_client_info": {
+          "package_name": "az.rayyanscorner.rayyans_corner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpFvYYiUHIxbIRDg2d2pVfSkxDmqMVA3Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

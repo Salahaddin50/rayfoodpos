@@ -446,6 +446,8 @@ class CampaignController extends Controller
                                 'completed_at'       => $completedCampaign->completed_at->format('Y-m-d H:i:s'),
                                 'message'            => 'Congratulations! You have completed this campaign.',
                                 'free_item'          => app(\App\Services\CampaignItemRule::class)->freeItemPayload($campaign),
+                                'start_date'         => $campaign->start_date,
+                                'end_date'           => $campaign->end_date,
                                 'activities'         => $completedUser
                                     ? CampaignActivity::listForOnlineUser((int) $completedUser->id, 200)
                                     : [],
@@ -520,6 +522,8 @@ class CampaignController extends Controller
                         'has_redeem_pin' => app(\App\Services\OnlineUserService::class)->hasRedeemPin($onlineUser),
                         'discount_value' => (float) $campaign->discount_value,
                         'message'        => 'Please approach the branch for your discount.',
+                        'start_date'     => $campaign->start_date,
+                        'end_date'       => $campaign->end_date,
                         'activities'     => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
                     ],
                 ]);
@@ -645,6 +649,8 @@ class CampaignController extends Controller
                     'free_item'          => $itemRule->freeItemPayload($campaign),
                     'is_complete'        => $rewardsAvailable > 0 && $progressForRewards >= $requiredPurchases,
                     'is_completed'       => $isCompleted, // Check completion record
+                    'start_date'         => $campaign->start_date,
+                    'end_date'           => $campaign->end_date,
                     'activities'         => CampaignActivity::listForOnlineUser((int) $onlineUser->id, 200),
                 ],
             ]);
