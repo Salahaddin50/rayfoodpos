@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../notifications/local_notification_store.dart';
 import 'customer_push.dart';
+import 'push_inbox_message.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -21,12 +22,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (topic == 'new-order-found' || topic == 'order-polling' || url.startsWith('/admin')) {
     return;
   }
-  final title = message.notification?.title ?? message.data['title']?.toString() ?? '';
-  final body = message.notification?.body ?? message.data['body']?.toString() ?? '';
-  if (title.isNotEmpty || body.isNotEmpty) {
+  final parsed = parsePushInboxMessage(message);
+  if (parsed.hasContent) {
     await LocalNotificationStore.instance.append(
-      title: title.isEmpty ? 'Notification' : title,
-      description: body,
+      title: parsed.title,
+      description: parsed.body,
       kind: 'promo',
     );
   }

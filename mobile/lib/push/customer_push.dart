@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../notifications/local_notification_store.dart';
+import 'push_inbox_message.dart';
 import 'push_platform.dart';
 
 const _optionsKey = 'fcm-firebase-options';
@@ -144,7 +145,10 @@ class CustomerPush {
       if (!_started) {
         _started = true;
         FirebaseMessaging.onMessage.listen(_onForeground);
-        FirebaseMessaging.onMessageOpenedApp.listen((_) => _openInbox());
+        FirebaseMessaging.onMessageOpenedApp.listen((message) async {
+          await _persistRemoteMessage(message);
+          _openInbox();
+        });
         // Keep onTokenRefresh(): the existing admin send path targets FCM
         // registration tokens, not Firebase Installation IDs from onRegistered.
         // ignore: deprecated_member_use
@@ -153,6 +157,7 @@ class CustomerPush {
         });
         final initial = await FirebaseMessaging.instance.getInitialMessage();
         if (initial != null) {
+          await _persistRemoteMessage(initial);
           _openInbox();
         }
       }
@@ -307,10 +312,19 @@ class CustomerPush {
     );
   }
 
+  Future<void> _persistRemoteMessage(RemoteMessage message) async {
+    if (_isStaffAlert(message)) return;
+    final parsed = parsePushInboxMessage(message);
+    if (!parsed.hasContent) return;
+    await _saveToInbox(title: parsed.title, body: parsed.body, kind: 'promo');
+  }
+
   Future<void> _onForeground(RemoteMessage message) async {
     if (_isStaffAlert(message)) return;
-    final title = message.notification?.title ?? message.data['title']?.toString() ?? 'Notification';
-    final body = message.notification?.body ?? message.data['body']?.toString() ?? '';
+    final parsed = parsePushInboxMessage(message);
+    if (!parsed.hasContent) return;
+    final title = parsed.title.isNotEmpty ? parsed.title : 'Rayyan\'s Corner';
+    final body = parsed.body;
     await _saveToInbox(title: title, body: body, kind: 'promo');
     if (kIsWeb) {
       await showWebNotification(title: title, body: body, onTap: _openInbox);
