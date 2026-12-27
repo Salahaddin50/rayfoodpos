@@ -1,4 +1,4 @@
-package az.rayyanscorner.rayyans_corner
+package az.rayyanscorner.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
