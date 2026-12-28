@@ -343,12 +343,15 @@ class MenuScreen extends StatelessWidget {
                   children: [
                     TextField(
                       onChanged: state.setSearch,
+                      style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: heading),
                       decoration: InputDecoration(
                         hintText: t('search'),
-                        prefixIcon: const Icon(Icons.search, color: paragraph),
+                        hintStyle: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: paragraph),
+                        prefixIcon: const Icon(Icons.search, color: paragraph, size: 18),
                         filled: true,
                         fillColor: chip,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                       ),
                     ),
@@ -377,7 +380,7 @@ class MenuScreen extends StatelessWidget {
                           selected: state.itemType == 10,
                           onTap: () => state.setItemType(10),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         _TypeChip(
                           label: t('veg'),
                           iconUrl: state.setting['image_non_vag']?.toString(),
@@ -389,18 +392,36 @@ class MenuScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Expanded(child: Text(state.categoryTitle, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: brand))),
+                        Expanded(
+                          child: Text(
+                            state.categoryTitle,
+                            style: const TextStyle(fontSize: 26, height: 40 / 26, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w600, color: brand),
+                          ),
+                        ),
                         IconButton(
+                          iconSize: 20,
                           onPressed: () => state.setGridDesign(false),
                           icon: Icon(Icons.view_agenda_outlined, color: state.gridDesign ? const Color(0xFFA0A3BD) : brand),
                         ),
                         IconButton(
+                          iconSize: 20,
                           onPressed: () => state.setGridDesign(true),
                           icon: Icon(Icons.grid_view, color: state.gridDesign ? brand : const Color(0xFFA0A3BD)),
                         ),
                       ],
                     ),
-                    if (state.gridDesign)
+                    if (state.visibleItems.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 48),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.sentiment_dissatisfied_outlined, size: 40, color: paragraph),
+                            const SizedBox(height: 8),
+                            Text(t('no_items_found'), style: const TextStyle(fontSize: 13, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: paragraph)),
+                          ],
+                        ),
+                      )
+                    else if (state.gridDesign)
                       GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -447,7 +468,12 @@ class _CategoryCard extends StatelessWidget {
           children: [
             SiteImage(url: category['thumb']?.toString(), width: 56, height: 40, fit: BoxFit.contain, radius: 0),
             const SizedBox(height: 12),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: heading)),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w500, color: heading),
+            ),
           ],
         ),
       ),
@@ -468,17 +494,19 @@ class _TypeChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 6, 14, 6),
+        height: 40,
+        padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
         decoration: BoxDecoration(
           color: selected ? Colors.white : chip,
           borderRadius: BorderRadius.circular(24),
           boxShadow: selected ? const [BoxShadow(color: Color(0x1A1F1F39), blurRadius: 10, offset: Offset(0, 2))] : null,
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             SiteImage(url: iconUrl, width: 24, height: 24, fit: BoxFit.contain, radius: 0),
-            const SizedBox(width: 8),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w500, color: heading)),
+            const SizedBox(width: 12),
+            Text(label, style: const TextStyle(fontSize: 14, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w500, color: heading)),
           ],
         ),
       ),
@@ -497,26 +525,43 @@ class _ListItem extends StatelessWidget {
     return GestureDetector(
       onTap: () => showItemSheet(context, state, asInt(item['id'])),
       child: Container(
-        height: 128,
+        height: 120,
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(border: Border.all(color: line), borderRadius: BorderRadius.circular(8), color: Colors.white),
         clipBehavior: Clip.antiAlias,
         child: Row(
           children: [
-            SiteImage(url: item['thumb']?.toString() ?? item['cover']?.toString(), width: 112, height: 128, radius: 0),
+            SiteImage(url: item['thumb']?.toString() ?? item['cover']?.toString(), width: 112, height: 120, radius: 0),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: heading)),
+                    Text(
+                      item['name']?.toString() ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w600, color: heading),
+                    ),
                     const SizedBox(height: 4),
-                    Text(item['description']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: paragraph)),
+                    Text(
+                      item['description']?.toString() ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: paragraph),
+                    ),
                     const Spacer(),
                     Row(
                       children: [
-                        Text(itemPrice(item, state), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: heading)),
+                        if (itemOriginalPrice(item, state) != null) ...[
+                          Text(
+                            itemOriginalPrice(item, state)!,
+                            style: const TextStyle(fontSize: 13, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: paragraph, decoration: TextDecoration.lineThrough),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(itemPrice(item, state), style: const TextStyle(fontSize: 18, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w500, color: heading)),
                         const Spacer(),
                         _AddPill(label: state.strings.t('add_short'), onTap: () => showItemSheet(context, state, asInt(item['id']))),
                       ],
@@ -555,13 +600,36 @@ class _GridItem extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: heading)),
+                    Text(
+                      item['name']?.toString() ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w600, color: heading),
+                    ),
                     const SizedBox(height: 4),
-                    Text(item['description']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: paragraph)),
+                    Text(
+                      item['description']?.toString() ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: paragraph),
+                    ),
                     const Spacer(),
                     Row(
                       children: [
-                        Expanded(child: Text(itemPrice(item, state), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: heading))),
+                        Expanded(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            children: [
+                              if (itemOriginalPrice(item, state) != null)
+                                Text(
+                                  itemOriginalPrice(item, state)!,
+                                  style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: paragraph, decoration: TextDecoration.lineThrough),
+                                ),
+                              Text(itemPrice(item, state), style: const TextStyle(fontSize: 18, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w500, color: heading)),
+                            ],
+                          ),
+                        ),
                         _AddPill(label: state.strings.t('add_short'), onTap: () => showItemSheet(context, state, asInt(item['id']))),
                       ],
                     ),
@@ -587,13 +655,22 @@ class _AddPill extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6)]),
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 4), spreadRadius: -1),
+            BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2), spreadRadius: -2),
+          ],
+        ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.shopping_bag_outlined, size: 14, color: brand),
             const SizedBox(width: 4),
-            Text(label, style: const TextStyle(fontSize: 12, color: brand)),
+            Text(label, style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: brand)),
           ],
         ),
       ),
@@ -778,7 +855,18 @@ class _ItemSheetState extends State<ItemSheet> {
                           children: [
                             Text(details['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600, color: heading)),
                             Text(details['description']?.toString() ?? '', style: const TextStyle(fontSize: 12, color: paragraph)),
-                            Text(itemPrice(details, widget.state), style: const TextStyle(fontWeight: FontWeight.w600, color: heading)),
+                            Row(
+                              children: [
+                                if (itemOriginalPrice(details, widget.state) != null) ...[
+                                  Text(
+                                    itemOriginalPrice(details, widget.state)!,
+                                    style: const TextStyle(fontSize: 12, color: paragraph, decoration: TextDecoration.lineThrough),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text(itemPrice(details, widget.state), style: const TextStyle(fontWeight: FontWeight.w600, color: heading)),
+                              ],
+                            ),
                           ],
                         ),
                       ),

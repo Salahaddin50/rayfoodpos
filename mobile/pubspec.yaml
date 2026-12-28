@@ -77,6 +77,13 @@ flutter:
           weight: 600
         - asset: assets/fonts/NotoSans-Bold.ttf
           weight: 700
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik-Regular.ttf
+        - asset: assets/fonts/Rubik-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Rubik-SemiBold.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:

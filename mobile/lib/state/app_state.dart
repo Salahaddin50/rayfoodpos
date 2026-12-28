@@ -62,7 +62,7 @@ class AppState extends ChangeNotifier {
 
   List<Map<String, dynamic>> get visibleItems {
     final query = search.trim().toLowerCase();
-    return items.where((item) {
+    final filtered = items.where((item) {
       final status = asInt(item['effective_status'] ?? item['status']);
       if (status != 5) return false;
       if (categoryId != null && categoryId != 0 && asInt(item['item_category_id']) != categoryId) return false;
@@ -72,6 +72,21 @@ class AppState extends ChangeNotifier {
       final description = item['description']?.toString().toLowerCase() ?? '';
       return name.contains(query) || description.contains(query);
     }).toList();
+
+    final categoryOrder = <int, int>{};
+    for (var i = 0; i < categories.length; i++) {
+      categoryOrder[asInt(categories[i]['id'])] = i;
+    }
+    filtered.sort((a, b) {
+      final aCategory = asInt(a['item_category_id']);
+      final bCategory = asInt(b['item_category_id']);
+      final aOrder = categoryOrder[aCategory] ?? categoryOrder.length;
+      final bOrder = categoryOrder[bCategory] ?? categoryOrder.length;
+      if (aOrder != bOrder) return aOrder - bOrder;
+      if (aCategory != bCategory) return aCategory - bCategory;
+      return asInt(a['id']) - asInt(b['id']);
+    });
+    return filtered;
   }
 
   String money(num value) {

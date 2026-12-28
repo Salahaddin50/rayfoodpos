@@ -530,6 +530,14 @@ String itemPrice(Map<String, dynamic> item, AppState state) {
   return item['currency_price']?.toString() ?? state.money(asDouble(item['convert_price']));
 }
 
+String? itemOriginalPrice(Map<String, dynamic> item, AppState state) {
+  final offers = item['offer'];
+  if (offers is List && offers.isNotEmpty) {
+    return item['currency_price']?.toString() ?? state.money(asDouble(item['convert_price']));
+  }
+  return null;
+}
+
 Future<void> openExternal(String url) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return;
