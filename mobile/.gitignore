@@ -47,3 +47,4 @@ app.*.map.json
 # Local API credentials
 lib/secrets.dart
 
+release-builds/
