@@ -1115,6 +1115,9 @@ export default {
         isAndroidDevice: function () {
             return /android/i.test(window.navigator.userAgent || '');
         },
+        goToPlayStore: function () {
+            window.location.href = 'https://play.google.com/store/apps/details?id=az.rayyanscorner.app';
+        },
         getInstallInstructions: function () {
             if (this.isIOSDevice()) {
                 return this.$t('message.pwa_install_ios');
@@ -1544,6 +1547,12 @@ export default {
                 return;
             }
 
+            // Android: send to the Play Store app instead of the PWA install flow.
+            if (this.isAndroidDevice()) {
+                this.goToPlayStore();
+                return;
+            }
+
             const promptEvent = this.getDeferredPrompt();
             if (!promptEvent) {
                 // No browser install API yet (common on iOS). Keep the mandatory modal open.
@@ -1732,6 +1741,12 @@ export default {
             }
         },
         installApp: function (requiredForPromo = false) {
+            // Android: send to the Play Store app instead of the PWA install flow.
+            if (this.isAndroidDevice()) {
+                this.goToPlayStore();
+                return;
+            }
+
             const promptEvent = this.getDeferredPrompt();
             if (promptEvent) {
                 // Keep a local reference too (useful if component logic relies on it)
