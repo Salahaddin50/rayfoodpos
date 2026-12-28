@@ -156,6 +156,9 @@
             const dismissBtn = document.getElementById('pwa-dismiss-btn');
             const STORAGE_KEY = 'pwa-install-dismissed';
             const DISMISS_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days
+            const isAdminContext = {{ $isAdminPwa ? 'true' : 'false' }};
+            const isAndroid = /Android/i.test(navigator.userAgent);
+            const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=az.rayyanscorner.app';
 
             // Check if user already dismissed the prompt
             function shouldShowPrompt() {
@@ -206,6 +209,14 @@
             // Handle install button click
             if (installBtn) {
                 installBtn.addEventListener('click', async () => {
+                    // Android (customer app only): send to the Play Store instead of the PWA install flow
+                    if (isAndroid && !isAdminContext) {
+                        localStorage.removeItem(STORAGE_KEY);
+                        hideInstallPrompt();
+                        window.location.href = PLAY_STORE_URL;
+                        return;
+                    }
+
                     if (!deferredPrompt) {
                         hideInstallPrompt();
                         return;
