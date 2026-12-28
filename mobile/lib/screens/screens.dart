@@ -398,15 +398,16 @@ class MenuScreen extends StatelessWidget {
                             style: const TextStyle(fontSize: 26, height: 40 / 26, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], fontWeight: FontWeight.w600, color: brand),
                           ),
                         ),
-                        IconButton(
-                          iconSize: 20,
-                          onPressed: () => state.setGridDesign(false),
-                          icon: Icon(Icons.view_agenda_outlined, color: state.gridDesign ? const Color(0xFFA0A3BD) : brand),
+                        _ViewToggleButton(
+                          active: !state.gridDesign,
+                          onTap: () => state.setGridDesign(false),
+                          child: _ViewToggleIcon(grid: false, color: !state.gridDesign ? Colors.white : const Color(0xFFC4C6D4)),
                         ),
-                        IconButton(
-                          iconSize: 20,
-                          onPressed: () => state.setGridDesign(true),
-                          icon: Icon(Icons.grid_view, color: state.gridDesign ? brand : const Color(0xFFA0A3BD)),
+                        const SizedBox(width: 8),
+                        _ViewToggleButton(
+                          active: state.gridDesign,
+                          onTap: () => state.setGridDesign(true),
+                          child: _ViewToggleIcon(grid: true, color: state.gridDesign ? Colors.white : const Color(0xFFC4C6D4)),
                         ),
                       ],
                     ),
@@ -476,6 +477,68 @@ class _CategoryCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ViewToggleButton extends StatelessWidget {
+  const _ViewToggleButton({required this.active, required this.onTap, required this.child});
+
+  final bool active;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: active ? brand : const Color(0xFFEFF0F6),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Center(child: child),
+      ),
+    );
+  }
+}
+
+class _ViewToggleIcon extends StatelessWidget {
+  const _ViewToggleIcon({required this.grid, required this.color});
+
+  final bool grid;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (grid) {
+      return SizedBox(
+        width: 14,
+        height: 14,
+        child: GridView.count(
+          crossAxisCount: 2,
+          mainAxisSpacing: 3,
+          crossAxisSpacing: 3,
+          physics: const NeverScrollableScrollPhysics(),
+          children: List.generate(
+            4,
+            (_) => DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      width: 14,
+      height: 14,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Container(height: 5, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          Container(height: 5, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+        ],
       ),
     );
   }
@@ -658,7 +721,7 @@ class _AddPill extends StatelessWidget {
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: brand,
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 4), spreadRadius: -1),
@@ -668,9 +731,9 @@ class _AddPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.shopping_bag_outlined, size: 14, color: brand),
+            const Icon(Icons.shopping_bag_outlined, size: 14, color: Colors.white),
             const SizedBox(width: 4),
-            Text(label, style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: brand)),
+            Text(label, style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: Colors.white)),
           ],
         ),
       ),
