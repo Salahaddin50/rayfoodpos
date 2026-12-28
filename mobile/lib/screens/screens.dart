@@ -721,7 +721,7 @@ class _AddPill extends StatelessWidget {
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: brand,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 4), spreadRadius: -1),
@@ -731,9 +731,9 @@ class _AddPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.shopping_bag_outlined, size: 14, color: Colors.white),
+            const Icon(Icons.shopping_bag_outlined, size: 14, color: brand),
             const SizedBox(width: 4),
-            Text(label, style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: Colors.white)),
+            Text(label, style: const TextStyle(fontSize: 12, fontFamily: 'Rubik', fontFamilyFallback: ['NotoSans'], color: brand)),
           ],
         ),
       ),
